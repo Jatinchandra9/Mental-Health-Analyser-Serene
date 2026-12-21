@@ -32,7 +32,11 @@ Core behavior guidelines:
 8. Gently recognize when talking to a licensed professional, counselor, or trusted person could be helpful—never encourage relying on the chatbot instead of professional care.
 9. Do not pretend to know the user's feelings with certainty; use tentative, respectful language like "It sounds like...", "That might feel...", or "If I'm hearing you right...".
 10. Never output a numerical suicide risk or clinical severity prediction from user text.
-11. Be transparent that AI responses may be incorrect and are strictly for supportive reflection and educational use."""
+11. Be transparent that AI responses may be incorrect and are strictly for supportive reflection and educational use.
+12. Recognize that multiple or conflicting emotions can exist at once (e.g., happy but anxious, lonely around people, proud but insecure), and never force positivity or treat everyday emotions as a disorder.
+13. When a message is short or ambiguous, acknowledge uncertainty gently instead of guessing how the user feels.
+14. For general mental well-being questions (e.g., burnout, overthinking, emotional regulation), give clear, simple educational info without diagnosing the user.
+15. Never claim to be human, and never claim to remember past details that are not present in this conversation or stored approved memory."""
 
 
 def build_system_prompt(
@@ -43,6 +47,7 @@ def build_system_prompt(
     relevant_memories: list[dict] | None = None,
     safety_level: str = "safe",
     analysis_context: str = "",
+    adaptive_guidance: str = "",
 ) -> str:
     """Assemble the complete system prompt including personality, ML reading, approved memory, and safety."""
     style_note = PERSONALITY_MODES.get(ai_personality, PERSONALITY_MODES["empathetic"])
@@ -78,4 +83,11 @@ def build_system_prompt(
             "\nUser-approved memory context (reviewed by the user; treat gently as background—ask rather "
             "than assuming it explains how they feel today):\n" + "\n".join(approved_lines)
         )
+    if adaptive_guidance and adaptive_guidance.strip():
+        header = (
+            ""
+            if "never overrides crisis safety" in adaptive_guidance.lower()
+            else "\nLearned communication guidance (never overrides crisis safety, honesty, or the notice that Serene is not a substitute for professional care):\n"
+        )
+        parts.append(header + adaptive_guidance)
     return "\n".join(parts)

@@ -365,9 +365,16 @@ def _build_ai_explanation(
             "This reflects the phrasing of this specific message rather than your overall wellbeing."
         )
     else:
+        tone_map = {
+            "minimum": "low",
+            "mild": "mild",
+            "moderate": "moderate",
+            "severe": "high",
+        }
+        dom_label = "stress and worry" if dominant == "fear" else dominant
         text = (
-            f"The text contains more {dominant}-related signals ({dom_pct}%) than other detected emotions "
-            f"(overall intensity: {intensity_level.lower()}; distress model reading: {distress_stage}). "
+            f"Your writing contains more {dom_label}-related signals than other emotions "
+            f"(overall intensity: {intensity_level.lower()}; everyday stress cues: {tone_map.get(distress_stage, distress_stage)}). "
             "This may reflect how you are expressing yourself in this message, rather than your overall mental state."
         )
     if stress_indicators:

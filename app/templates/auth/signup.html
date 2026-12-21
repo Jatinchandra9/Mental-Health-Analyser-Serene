@@ -14,6 +14,9 @@
 
       <form method="post" action="{{ url_for('auth.signup') }}" class="auth-form" data-submit-loading="Creating account…" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        {% if next_url %}
+          <input type="hidden" name="next" value="{{ next_url }}" />
+        {% endif %}
 
         <div class="field">
           <label for="name">Full Name</label>
@@ -88,7 +91,7 @@
       </form>
 
       <p class="auth-footer">
-        Already have an account? <a href="{{ url_for('auth.login') }}" class="inline-link">Sign in</a>
+        Already have an account? <a href="{{ url_for('auth.login', next=next_url) if next_url else url_for('auth.login') }}" class="inline-link">Sign in</a>
       </p>
     </section>
   </div>

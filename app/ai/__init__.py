@@ -1,6 +1,23 @@
 """AI and machine learning logic package for Serene."""
 
+from app.ai.adaptive_learning import (
+    apply_feedback_learning,
+    apply_user_message_learning,
+    build_adaptive_guidance_text,
+    classify_reply_style,
+    detect_weak_reply_signal,
+    extract_stated_preferences,
+    redact_pii,
+    resolve_effective_style,
+    run_nightly_aggregate_job,
+)
 from app.ai.analyzer import EMOTION_COLORS, EMOTION_ORDER, analyze_text
+from app.ai.checkin import build_friendly_checkin
+from app.ai.emotional_understanding import (
+    match_education_topic,
+    match_life_topic,
+    understand_emotions,
+)
 from app.ai.inference import (
     clean_text,
     get_dass_questions_payload,
@@ -29,6 +46,19 @@ from app.ai.safety import HELPLINE_TEXT, SafetyResult, sanitize_output, screen_i
 
 __all__ = [
     "build_personal_dashboard_insights",
+    "apply_feedback_learning",
+    "apply_user_message_learning",
+    "build_adaptive_guidance_text",
+    "classify_reply_style",
+    "detect_weak_reply_signal",
+    "extract_stated_preferences",
+    "redact_pii",
+    "resolve_effective_style",
+    "run_nightly_aggregate_job",
+    "build_friendly_checkin",
+    "understand_emotions",
+    "match_education_topic",
+    "match_life_topic",
     "EMOTION_COLORS",
     "EMOTION_ORDER",
     "analyze_text",

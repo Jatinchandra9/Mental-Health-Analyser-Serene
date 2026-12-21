@@ -22,7 +22,7 @@
     <!-- Pale Sage Sidebar -->
     <aside class="sidebar" id="sidebar" aria-label="Sidebar">
       <div class="sidebar-header">
-        <a href="{{ url_for('main.chat') }}" class="brand">
+        <a href="{{ url_for('main.index') }}" class="brand">
           <img
             src="{{ url_for('static', filename='images/serene-logo.svg') }}"
             alt="{{ app_name }}"
@@ -44,12 +44,21 @@
         </button>
       </div>
 
-      <button type="button" id="newChatBtn" class="btn-new-chat">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 5v14M5 12h14"></path>
-        </svg>
-        <span>New Chat</span>
-      </button>
+      {% if current_user %}
+        <button type="button" id="newChatBtn" class="btn-new-chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span>New Chat</span>
+        </button>
+      {% else %}
+        <a href="{{ url_for('auth.login', next='/chat') }}" id="newChatBtn" class="btn-new-chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span>New Chat</span>
+        </a>
+      {% endif %}
 
       <div class="sidebar-search">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -67,7 +76,7 @@
       <nav class="nav-tabs" aria-label="Main navigation">
         {% for item in nav_items %}
           <a
-            href="{{ url_for(item.endpoint) }}"
+            href="{{ url_for('auth.login', next='/chat') if (item.endpoint == 'main.chat' and not current_user) else url_for(item.endpoint) }}"
             class="nav-tab {% if request.endpoint == item.endpoint %}active{% endif %}"
             {% if request.endpoint == item.endpoint %}aria-current="page"{% endif %}
           >
@@ -237,11 +246,11 @@
         </div>
 
         <div class="setting-block">
-          <label for="chatModelSelect" class="setting-title">Chat ML Classifier</label>
-          <div class="muted-xs">Model used for text-based wellness estimation</div>
-          <select id="chatModelSelect" class="select-input" aria-label="Chat ML Classifier">
-            <option value="rf">Random Forest Classifier (72.3% Acc)</option>
-            <option value="lr">Logistic Regression (69.3% Acc)</option>
+          <label for="chatModelSelect" class="setting-title">Reflection Style</label>
+          <div class="muted-xs">Choose how your message check-in is prepared</div>
+          <select id="chatModelSelect" class="select-input" aria-label="Reflection style">
+            <option value="rf">Standard wellness reflection</option>
+            <option value="lr">Balanced language reflection</option>
           </select>
         </div>
 
@@ -258,11 +267,11 @@
 
         <div class="setting-row">
           <div>
-            <label for="toggleMlBadges" class="setting-title">Show ML reflection badges</label>
-            <div class="muted-xs">Display stage pills and probability tags below AI replies</div>
+            <label for="toggleMlBadges" class="setting-title">Show Emotional Check-In</label>
+            <div class="muted-xs">Display a simple wellness summary card below AI replies</div>
           </div>
           <label class="switch">
-            <input type="checkbox" id="toggleMlBadges" aria-label="Show ML analysis badges" checked />
+            <input type="checkbox" id="toggleMlBadges" aria-label="Show Emotional Check-In card" checked />
             <span class="slider"></span>
           </label>
         </div>

@@ -9,7 +9,7 @@
       <span class="chip">403 Forbidden</span>
       <h2>Request blocked for security</h2>
       <p class="muted-sm">Your security token (CSRF) was missing or expired. Please refresh the page and try again.</p>
-      <a href="{{ url_for('main.chat') }}" class="btn-primary">Back to Chat Assistant</a>
+      <a href="{{ url_for('main.index') }}" class="btn-primary">{{ 'Back to Chat' if current_user else 'Back to Home' }}</a>
     </section>
   </div>
 {% endblock %}

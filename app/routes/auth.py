@@ -71,7 +71,7 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if g.user is None:
-            flash("Please sign in to access your account settings.", "info")
+            flash("Please sign in to continue.", "info")
             return redirect(url_for("auth.login", next=request.path))
         return view(*args, **kwargs)
 
@@ -119,12 +119,14 @@ def signup():
     if g.user is not None:
         return redirect(url_for("main.chat"))
 
+    next_url = request.args.get("next") or request.form.get("next")
+
     if request.method == "POST":
         if current_app.config.get("RATE_LIMIT_ENABLED", True):
             allowed, retry_after = rate_limiter.check(f"signup:{request.remote_addr}", 10, 600)
             if not allowed:
                 flash("Too many signup attempts. Please wait a moment and try again.", "error")
-                resp = render_template("auth/signup.html", form_data={})
+                resp = render_template("auth/signup.html", form_data={}, next_url=next_url)
                 return resp, 429, {"Retry-After": str(retry_after)}
 
         name = request.form.get("name", "").strip()
@@ -154,12 +156,14 @@ def signup():
                 session["last_activity"] = datetime.now(timezone.utc).isoformat()
                 session.permanent = remember
                 flash(f"Welcome, {user['name']}! Your account is ready.", "success")
+                if _is_safe_redirect(next_url):
+                    return redirect(next_url)
                 return redirect(url_for("main.chat"))
 
         flash(error, "error")
-        return render_template("auth/signup.html", form_data={"name": name, "email": email}), 400
+        return render_template("auth/signup.html", form_data={"name": name, "email": email}, next_url=next_url), 400
 
-    return render_template("auth/signup.html", form_data={})
+    return render_template("auth/signup.html", form_data={}, next_url=next_url)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -203,7 +207,7 @@ def login():
             flash(f"Welcome back, {user['name']}!", "success")
             if _is_safe_redirect(next_url):
                 return redirect(next_url)
-            return redirect(url_for("main.dashboard"))
+            return redirect(url_for("main.chat"))
 
         flash(error, "error")
         return (
@@ -307,7 +311,7 @@ def account():
                 delete_user_account(user_id)
                 session.clear()
                 flash("Your account and all associated data have been permanently deleted.", "info")
-                return redirect(url_for("main.chat"))
+                return redirect(url_for("main.home"))
 
         return redirect(url_for("auth.account"))
 

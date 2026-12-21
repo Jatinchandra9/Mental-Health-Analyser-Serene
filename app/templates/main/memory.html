@@ -115,6 +115,26 @@
           </form>
         </section>
       </div>
+
+      <!-- Adaptive Learned Preferences Controls -->
+      <section class="card stack-card" id="adaptiveLearningSection">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>What {{ app_name }} Has Learned</h3>
+            <p class="muted-sm">Live communication preferences learned from your non-crisis chats and thumbs feedback. Base AI models are never retrained from individual messages.</p>
+          </div>
+          <label class="switch" title="Turn live learning on or off">
+            <input type="checkbox" id="learningEnabledToggle" aria-label="Allow Serene to learn from my conversations" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="muted-xs" id="learningMetaText">Loading learned preferences…</div>
+        <ul id="learnedRulesList" class="learning-rules-list"></ul>
+        <div class="preset-group">
+          <button type="button" id="resetLearningBtn" class="btn-ghost">Reset &amp; Delete Learned Data</button>
+          <span class="muted-xs" id="learningToast"></span>
+        </div>
+      </section>
     {% endif %}
   </div>
 {% endblock %}

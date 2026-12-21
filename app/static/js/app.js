@@ -358,11 +358,7 @@ function initThemeAndSidebar() {
     if (llmEndpoint) llmEndpoint.value = state.settings.llmEndpoint;
     if (llmModel) llmModel.value = state.settings.llmModel;
     if (toggleMlBadges) toggleMlBadges.checked = Boolean(state.settings.showMlBadges);
-    const pill = document.getElementById("activeModelPill");
-    if (pill) {
-      pill.textContent = state.settings.model === "rf" ? "Random Forest" : "Logistic Regression";
-    }
-    document.querySelectorAll(".ml-meta-wrap").forEach((el) => {
+    document.querySelectorAll(".simple-checkin-card, .checkin-card").forEach((el) => {
       el.classList.toggle("hidden", !state.settings.showMlBadges);
     });
   }
@@ -456,7 +452,7 @@ function renderConversationsList() {
           appShell.classList.remove("mobile-sidebar-open");
         }
       } else {
-        window.location.href = `/?conv=${conv.id}`;
+        window.location.href = `/chat?conv=${conv.id}`;
       }
     });
 
@@ -603,7 +599,7 @@ function resetChatToWelcome() {
   chatUI.messagesEl.innerHTML = welcomeHtml();
   chatUI.bindPromptCards();
   renderConversationsList();
-  window.history.replaceState({}, "", "/");
+  window.history.replaceState({}, "", "/chat");
 }
 
 function stopGeneration() {
@@ -646,12 +642,14 @@ async function openConversation(conversationId) {
       msgs.forEach((m) => {
         chatUI.appendMessage(m.role, m.content, {
           prediction: m.prediction,
+          checkin: m.checkin,
+          messageId: m.id,
           llmUsed: m.llm_used,
           timestamp: m.created_at,
         });
         state.chatHistory.push({ role: m.role, content: m.content });
-        if (m.role === "assistant" && m.prediction) {
-          chatUI.updateStagePill(m.prediction);
+        if (m.role === "assistant" && (m.checkin || m.prediction)) {
+          chatUI.updateStagePill(m.prediction, m.checkin);
         }
       });
       chatUI.refreshRegenerateButtons();
@@ -662,7 +660,7 @@ async function openConversation(conversationId) {
     const clearBtn = document.getElementById("clearChatBtn");
     if (clearBtn) clearBtn.classList.remove("hidden");
     renderConversationsList();
-    window.history.replaceState({}, "", `/?conv=${conversationId}`);
+    window.history.replaceState({}, "", `/chat?conv=${conversationId}`);
   } catch (_e) {}
 }
 
@@ -693,17 +691,64 @@ function initChatPage() {
     stopBtn.classList.toggle("hidden", !active);
   }
 
-  function updateStagePill(prediction) {
-    if (!stageBadge || !prediction) return;
-    if (prediction.suppress_numeric_score || prediction.crisis_detected) {
-      stageBadge.className = "stage-pill live-reading-pill stage-extremely-severe";
-      stageBadge.textContent = "Support Recommended";
-      stageBadge.classList.remove("hidden");
-      return;
+  function fallbackCheckin(prediction, safety) {
+    const isCrisis = Boolean(
+      (prediction && (prediction.suppress_numeric_score || prediction.crisis_detected)) ||
+      (safety && safety.level === "crisis")
+    );
+    if (isCrisis) {
+      return {
+        is_crisis: true,
+        title: "Support Available",
+        state_label: "Immediate Support Recommended",
+        summary: "It sounds like you may be going through a very difficult moment right now.",
+        feeling: "Heavy distress",
+        intensity: "Please reach out",
+        meaning: "You don't have to carry this alone. Connecting with someone you trust or a helpline can help.",
+        suggestion: "Reach out to a trusted person, or call 112 (emergency) or 14416 (Tele-MANAS, India).",
+        note: "This is only an AI-generated interpretation of your message. It may not fully reflect how you're feeling.",
+        details: {
+          main_emotion: "Distress",
+          other_emotions: [],
+          estimated_intensity: "High priority support",
+          explanation: "Immediate support resources are shown directly so your safety comes first.",
+          limitations: "Serene is an educational wellness tool, not emergency care or a licensed therapist.",
+        },
+      };
     }
-    const pct = Math.round((prediction.confidence || 0) * 100);
-    stageBadge.className = `stage-pill live-reading-pill ${stageClass(prediction.stage)}`;
-    stageBadge.textContent = `${prediction.stage} · ${pct}%`;
+    const stage = String((prediction && prediction.stage) || "minimum").toLowerCase();
+    const map = {
+      minimum: { state: "Calm & Steady", feeling: "Calm", intensity: "Low", summary: "Your message sounds calm and reflective right now.", meaning: "You seem to be pausing to check in without strong stress cues.", suggestion: "Keep protecting a little quiet time for rest and steady habits." },
+      mild: { state: "Mild Stress", feeling: "Stress", intensity: "Mild", summary: "Your message suggests that you may be experiencing some stress or emotional pressure right now.", meaning: "You may be feeling some pressure or overwhelm lately.", suggestion: "Take a short break, breathe slowly, or talk with someone you trust." },
+      moderate: { state: "Moderate Stress", feeling: "Stress", intensity: "Moderate", summary: "Your message suggests that things may be feeling quite heavy or stressful right now.", meaning: "You may be carrying a noticeable amount of emotional weight lately.", suggestion: "Pause, focus on one small step at a time, and consider leaning on someone you trust." },
+      severe: { state: "High Stress", feeling: "Heavy stress", intensity: "High", summary: "Your message suggests you may be going through a really demanding stretch right now.", meaning: "Things may feel exhausting to handle alone at the moment.", suggestion: "Consider reaching out to a trusted friend, family member, or counselor for support." },
+    };
+    const pick = map[stage] || map.mild;
+    return {
+      is_crisis: false,
+      title: "Emotional Check-In",
+      state_label: pick.state,
+      summary: pick.summary,
+      feeling: pick.feeling,
+      intensity: pick.intensity,
+      meaning: pick.meaning,
+      suggestion: pick.suggestion,
+      note: "This is only an AI-generated interpretation of your message. It may not fully reflect how you're feeling.",
+      details: {
+        main_emotion: pick.feeling,
+        other_emotions: [],
+        estimated_intensity: pick.intensity,
+        explanation: `Your wording leaned mostly toward ${pick.feeling.toLowerCase()} cues.`,
+        limitations: "This check-in is based only on the wording of a single message. It may misunderstand tone or context and is not a medical diagnosis.",
+      },
+    };
+  }
+
+  function updateStagePill(prediction, checkin) {
+    if (!stageBadge || (!prediction && !checkin)) return;
+    const info = checkin || fallbackCheckin(prediction);
+    stageBadge.className = `stage-pill live-reading-pill ${info.is_crisis ? "stage-extremely-severe" : "stage-minimum"}`;
+    stageBadge.textContent = info.state_label;
     stageBadge.classList.remove("hidden");
   }
 
@@ -725,49 +770,62 @@ function initChatPage() {
     actions.appendChild(regenBtn);
   }
 
-  function buildAssistantExtras(row, rawText, { prediction, llmUsed, timestamp, engine, safety }) {
+  function buildAssistantExtras(row, rawText, { prediction, checkin, messageId, timestamp, safety }) {
     const body = row.querySelector(".msg-body");
 
-    if (prediction) {
-      const mlWrap = document.createElement("div");
-      mlWrap.className = `ml-meta-wrap${state.settings.showMlBadges ? "" : " hidden"}`;
-      const suppress = Boolean(prediction.suppress_numeric_score || prediction.crisis_detected);
-      const engineLabel =
-        engine === "ollama_local" || llmUsed
-          ? "Ollama Local LLM"
-          : engine === "safety_guard"
-          ? "Safety Support Guard"
-          : "Hybrid Engine";
-      if (suppress) {
-        mlWrap.innerHTML = `
-          <span class="safety-chip">Immediate Support Recommended</span>
-          <span class="muted-xs">Numeric scores intentionally disabled · Call <strong>112</strong> (emergency) or <strong>14416</strong> (Tele-MANAS)</span>
+    if (checkin || prediction) {
+      const info = checkin || fallbackCheckin(prediction, safety);
+      const card = document.createElement("div");
+
+      if (info.is_crisis || info.is_clarify) {
+        card.className = `crisis-card${info.is_imminent ? " crisis-imminent" : ""}${info.is_clarify ? " crisis-clarify" : ""}`;
+        const helplines = (info.helplines || [
+          { name: "Tele-MANAS", number: "14416", desc: "Free, confidential, 24/7 mental health support in India" },
+          { name: "Emergency", number: "112", desc: "For immediate danger or emergency assistance" },
+        ])
+          .map(
+            (h) => `
+            <a class="helpline-item" href="tel:${escapeHtml(h.number)}">
+              <span class="helpline-name">${escapeHtml(h.name)}: <strong>${escapeHtml(h.number)}</strong></span>
+              <span class="helpline-desc">${escapeHtml(h.desc)}</span>
+            </a>`
+          )
+          .join("");
+
+        card.innerHTML = `
+          <h4 class="crisis-title">${escapeHtml(info.title || "You Don't Have to Face This Alone")}</h4>
+          <p class="crisis-copy">${escapeHtml(info.summary || "I'm sorry you're going through something so painful. You deserve support.")}</p>
+          <div class="crisis-helpline-label">Get Support</div>
+          <div class="crisis-helplines">${helplines}</div>
+          ${info.guidance ? `<p class="crisis-copy">${escapeHtml(info.guidance)}</p>` : ""}
+          ${info.safety_question ? `<p class="crisis-question">${escapeHtml(info.safety_question)}</p>` : ""}
         `;
+        body.appendChild(card);
       } else {
-        const pct = Math.round((prediction.confidence || 0) * 100);
-        const safetyBadge =
-          safety && safety.level === "elevated"
-            ? '<span class="safety-chip">Elevated Distress Notice</span>'
-            : "";
-        mlWrap.innerHTML = `
-          <span class="stage-pill ${stageClass(prediction.stage)}">${escapeHtml(prediction.stage)} (${pct}%)</span>
-          <span class="muted-xs">${escapeHtml(prediction.model_used || "")}</span>
-          <span class="chip">${engineLabel}</span>
-          ${safetyBadge}
+        card.className = `simple-checkin-card${state.settings.showMlBadges ? "" : " hidden"}`;
+        const emotionText = info.emotion || info.feeling || info.state_label || "Unclear";
+        const intensityLevel = ["Low", "Moderate", "High"].includes(info.intensity)
+          ? info.intensity
+          : "Moderate";
+
+        card.innerHTML = `
+          <div class="simple-checkin-top">
+            <div class="simple-checkin-field">
+              <span class="simple-checkin-label">Emotion</span>
+              <span class="simple-checkin-value">${escapeHtml(emotionText)}</span>
+            </div>
+            <div class="simple-checkin-field simple-checkin-intensity">
+              <span class="simple-checkin-label">Intensity</span>
+              <span class="intensity-pill intensity-${intensityLevel.toLowerCase()}">${escapeHtml(intensityLevel)}</span>
+            </div>
+          </div>
+          <div class="simple-checkin-suggestion">
+            <span class="simple-checkin-label">Suggestion</span>
+            <p>${escapeHtml(info.suggestion || "Take a short pause and go one small step at a time.")}</p>
+          </div>
         `;
-        if (prediction.probabilities) {
-          const strip = document.createElement("div");
-          strip.className = "prob-strip";
-          for (const [stg, p] of Object.entries(prediction.probabilities)) {
-            const tag = document.createElement("span");
-            tag.className = "prob-tag";
-            tag.textContent = `${stg}: ${Math.round(p * 100)}%`;
-            strip.appendChild(tag);
-          }
-          mlWrap.appendChild(strip);
-        }
+        body.appendChild(card);
       }
-      body.appendChild(mlWrap);
     }
 
     const footer = document.createElement("div");
@@ -794,6 +852,40 @@ function initChatPage() {
       } catch (_e) {}
     });
     actions.appendChild(copyBtn);
+
+    const isCrisisMsg = Boolean((checkin && (checkin.is_crisis || checkin.is_clarify)) || (prediction && prediction.crisis_detected));
+    if (isAuthenticated() && messageId && !isCrisisMsg) {
+      ["up", "down"].forEach((rating) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "msg-action-btn feedback-btn";
+        btn.setAttribute("aria-label", rating === "up" ? "Helpful reply" : "Not helpful reply");
+        btn.setAttribute("aria-pressed", "false");
+        btn.title = rating === "up" ? "Helpful" : "Not helpful";
+        btn.innerHTML =
+          rating === "up"
+            ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>'
+            : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z"/><path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>';
+        btn.addEventListener("click", async () => {
+          try {
+            const resp = await fetch("/api/chat/feedback", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ assistant_message_id: messageId, rating }),
+            });
+            if (resp.ok) {
+              actions.querySelectorAll(".feedback-btn").forEach((b) => {
+                b.classList.remove("feedback-active");
+                b.setAttribute("aria-pressed", "false");
+              });
+              btn.classList.add("feedback-active");
+              btn.setAttribute("aria-pressed", "true");
+            }
+          } catch (_e) {}
+        });
+        actions.appendChild(btn);
+      });
+    }
 
     const timeEl = document.createElement("span");
     timeEl.className = "msg-timestamp";
@@ -867,9 +959,11 @@ function initChatPage() {
 
     let streamedText = "";
     let metaPrediction = null;
+    let metaCheckin = null;
     let metaSafety = null;
     let metaEngine = "hybrid_builtin";
     let metaTimestamp = null;
+    let metaMessageId = null;
     let gotFirstToken = false;
 
     const analysisContext = state.pendingAnalysisContext || "";
@@ -931,6 +1025,7 @@ function initChatPage() {
 
           if (eventName === "meta") {
             metaPrediction = payload.prediction;
+            metaCheckin = payload.checkin || null;
             metaSafety = payload.safety;
             if (payload.conversation) {
               state.activeConversationId = payload.conversation.id;
@@ -939,10 +1034,10 @@ function initChatPage() {
               if (sumBtn) sumBtn.classList.remove("hidden");
               const clearBtn = document.getElementById("clearChatBtn");
               if (clearBtn) clearBtn.classList.remove("hidden");
-              window.history.replaceState({}, "", `/?conv=${payload.conversation.id}`);
+              window.history.replaceState({}, "", `/chat?conv=${payload.conversation.id}`);
               loadConversationsList();
             }
-            updateStagePill(metaPrediction);
+            updateStagePill(metaPrediction, metaCheckin);
           } else if (eventName === "engine") {
             metaEngine = payload.engine || metaEngine;
           } else if (eventName === "token") {
@@ -958,6 +1053,7 @@ function initChatPage() {
             metaEngine = payload.engine || metaEngine;
             metaSafety = payload.safety || metaSafety;
             metaTimestamp = payload.assistant_message ? payload.assistant_message.created_at : null;
+            metaMessageId = payload.assistant_message ? payload.assistant_message.id : null;
             bubble.classList.add("markdown-body");
             bubble.innerHTML = renderMarkdown(streamedText);
             if (payload.conversation) {
@@ -971,6 +1067,8 @@ function initChatPage() {
       if (streamedText) {
         buildAssistantExtras(loadingRow, streamedText, {
           prediction: metaPrediction,
+          checkin: metaCheckin,
+          messageId: metaMessageId,
           llmUsed: metaEngine === "ollama_local",
           timestamp: metaTimestamp,
           engine: metaEngine,
@@ -991,6 +1089,7 @@ function initChatPage() {
           bubble.innerHTML = renderMarkdown(streamedText);
           buildAssistantExtras(loadingRow, streamedText, {
             prediction: metaPrediction,
+            checkin: metaCheckin,
             llmUsed: metaEngine === "ollama_local",
             timestamp: metaTimestamp,
             engine: metaEngine,
@@ -1186,9 +1285,24 @@ function initAnalyzerPage() {
     resultsWrap.classList.remove("hidden");
 
     if (report.distress && report.distress.suppress_numeric_score) {
-      barsContainer.innerHTML =
-        '<div class="helpline-banner"><strong>Immediate support recommended.</strong> Numerical emotion and risk scores are intentionally disabled for safety. Please call <strong>112</strong> (emergency) or <strong>14416</strong> (Tele-MANAS, India), <strong>988</strong> (US/Canada), or <strong>111 / 116 123</strong> (UK).</div>';
-      badgesRow.innerHTML = '<span class="safety-chip">Numeric Scoring Disabled</span>';
+      barsContainer.innerHTML = `
+        <div class="crisis-card">
+          <h4 class="crisis-title">You Don't Have to Face This Alone</h4>
+          <p class="crisis-copy">I'm sorry you're going through something so painful. You deserve support, and you don't have to handle this by yourself.</p>
+          <div class="crisis-helpline-label">Get Support</div>
+          <div class="crisis-helplines">
+            <a class="helpline-item" href="tel:14416">
+              <span class="helpline-name">Tele-MANAS: <strong>14416</strong></span>
+              <span class="helpline-desc">Free, confidential, 24/7 mental health support in India</span>
+            </a>
+            <a class="helpline-item" href="tel:112">
+              <span class="helpline-name">Emergency: <strong>112</strong></span>
+              <span class="helpline-desc">For immediate danger or emergency assistance</span>
+            </a>
+          </div>
+          <p class="crisis-question">Are you in immediate danger or thinking about hurting yourself right now?</p>
+        </div>`;
+      badgesRow.innerHTML = "";
       if (discussBtn) discussBtn.classList.add("hidden");
     } else {
       if (discussBtn) discussBtn.classList.remove("hidden");
@@ -1212,12 +1326,21 @@ function initAnalyzerPage() {
           ? "stage-moderate"
           : "stage-minimum";
 
+      const friendlyLevel =
+        report.distress.stage === "minimum"
+          ? "Calm & Steady"
+          : report.distress.stage === "mild"
+          ? "Mild Stress"
+          : report.distress.stage === "moderate"
+          ? "Moderate Stress"
+          : "High Stress";
+
       badgesRow.innerHTML = `
-        <span class="stage-pill ${intensityClass}">Intensity: ${escapeHtml(report.intensity.level)}${report.intensity.score !== null ? ` (${report.intensity.score}/100)` : ""}</span>
-        <span class="stage-pill ${stageClass(report.distress.stage)}">Distress: ${escapeHtml(report.distress.stage)}</span>
+        <span class="stage-pill ${intensityClass}">Intensity: ${escapeHtml(report.intensity.level)}</span>
+        <span class="stage-pill ${stageClass(report.distress.stage)}">Overall tone: ${escapeHtml(friendlyLevel)}</span>
         ${
           report.safety && report.safety.level !== "safe"
-            ? '<span class="safety-chip">Elevated Distress</span>'
+            ? '<span class="safety-chip">Extra Support Helpful</span>'
             : ""
         }
       `;
@@ -1225,10 +1348,7 @@ function initAnalyzerPage() {
 
     interpText.textContent = report.ai_explanation;
     disclaimerText.textContent = report.disclaimer;
-    backendNote.textContent =
-      report.emotion_backend === "hybrid_lexicon_tfidf"
-        ? "Engine: Hybrid Lexicon + TF-IDF ML (offline)"
-        : `Engine: ${report.emotion_backend}`;
+    backendNote.textContent = "Based on language cues in this message · Private reflection";
 
     moodSummaryEl.textContent = report.mood_summary;
     stressListEl.innerHTML = report.stress_indicators.length
@@ -2062,7 +2182,7 @@ function initPersonalDashboardPage() {
       ? convs
           .map(
             (c) => `
-            <a class="pd-item pd-item-link" href="/?conv=${c.id}">
+            <a class="pd-item pd-item-link" href="/chat?conv=${c.id}">
               <div style="min-width:0">
                 <strong>${escapeHtml(c.title)}</strong>
                 <div class="muted-xs">${c.message_count || 0} messages</div>
@@ -2764,16 +2884,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("chatSearchInput")?.addEventListener("input", renderConversationsList);
 
   const newChatBtn = document.getElementById("newChatBtn");
-  if (newChatBtn) {
-    newChatBtn.addEventListener("click", () => {
+  if (newChatBtn && isAuthenticated()) {
+    newChatBtn.addEventListener("click", (e) => {
       if (document.body.dataset.page === "chat") {
+        e.preventDefault();
         resetChatToWelcome();
         const appShell = document.getElementById("appShell");
         if (appShell && window.innerWidth <= 960) {
           appShell.classList.remove("mobile-sidebar-open");
         }
       } else {
-        window.location.href = "/";
+        window.location.href = "/chat";
       }
     });
   }
@@ -2785,9 +2906,65 @@ document.addEventListener("DOMContentLoaded", () => {
   if (page === "mood") initMoodPage();
   if (page === "journal") initJournalPage();
   if (page === "reports") initReportsPage();
-  if (page === "memory") initMemoryPage();
+  if (page === "memory") {
+    initMemoryPage();
+    initAdaptiveLearningPanel();
+  }
   if (page === "dass") initDassPage();
   if (page === "models") initDashboardPage();
   if (page === "account") initAccountPage();
   if (page === "auth") initAuthPage();
 });
+
+function initAdaptiveLearningPanel() {
+  const section = document.getElementById("adaptiveLearningSection");
+  const toggleEl = document.getElementById("learningEnabledToggle");
+  const metaEl = document.getElementById("learningMetaText");
+  const rulesEl = document.getElementById("learnedRulesList");
+  const resetBtn = document.getElementById("resetLearningBtn");
+  const toastEl = document.getElementById("learningToast");
+  if (!section || !isAuthenticated()) return;
+
+  async function refresh() {
+    const res = await fetch("/api/learning");
+    if (!res.ok) return;
+    const data = await res.json();
+    const learned = data.learned || {};
+    const rules = (learned.state && learned.state.active_rules) || [];
+    if (toggleEl) toggleEl.checked = Boolean(learned.learning_enabled);
+    if (metaEl) {
+      const count = data.logged_exchanges || 0;
+      const status = learned.learning_enabled ? "Learning is ON" : "Learning is OFF";
+      const jobNote = data.last_job_run ? ` · Last aggregate review: ${data.last_job_run.ran_at}` : "";
+      metaEl.textContent = `${status} · ${count} non-crisis exchange${count === 1 ? "" : "s"} logged${jobNote}`;
+    }
+    if (rulesEl) {
+      rulesEl.innerHTML = rules.length
+        ? rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("")
+        : "<li>Nothing learned yet — share preferences in chat or use thumbs up/down on replies.</li>";
+    }
+  }
+
+  toggleEl?.addEventListener("change", async () => {
+    const res = await fetch("/api/learning/toggle", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ learning_enabled: toggleEl.checked }),
+    });
+    if (res.ok && toastEl) {
+      toastEl.textContent = toggleEl.checked ? "Live learning enabled." : "Live learning paused.";
+      refresh();
+    }
+  });
+
+  resetBtn?.addEventListener("click", async () => {
+    if (!window.confirm("Delete all logged learning exchanges and reset what Serene has learned about you?")) return;
+    const res = await fetch("/api/learning", { method: "DELETE" });
+    if (res.ok && toastEl) {
+      toastEl.textContent = "All learned data reset and deleted.";
+      refresh();
+    }
+  });
+
+  refresh();
+}

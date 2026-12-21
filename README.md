@@ -169,8 +169,19 @@ ENABLE_HF_DOWNLOAD=1 FLASK_ENV=development python3 app.py
 
 ## Testing
 
-Run the complete test suite covering authentication, CSRF, cross-user isolation, SSE streaming, safety/crisis suppression, AI failure fallback, 5-category emotion analysis, mood/journal/dashboard, memory review gate, and production config checks:
+Run the complete test suite covering authentication, CSRF, cross-user isolation, SSE streaming, safety/crisis suppression, AI failure fallback, emotion & context analysis, adaptive learning, mood/journal/dashboard, memory review gate, and production config checks:
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Adaptive Live Learning (Safe & Privacy-Preserving)
+
+Serene includes a separate learning module ([`app/ai/adaptive_learning.py`](app/ai/adaptive_learning.py)) wired into `_prepare_chat_pipeline()`, `api_chat_stream()`, `api_chat()`, and `POST /api/chat/feedback` in [`app/routes/api.py`](app/routes/api.py):
+- **Never retrains base ML/LLM weights from live messages.** Instead, it updates per-user communication preferences (concise replies, step-by-step guidance, validation-first, gentle questions vs. lists) and de-identified aggregate guidance.
+- **Safety:** Crisis and self-harm messages are strictly excluded from learning logs and preference updates, and learned rules never override safety responses or non-clinical notices.
+- **Privacy Controls:** Users can view learned rules, toggle learning on/off, or reset & delete all learning data on `/memory` (`GET/DELETE /api/learning`, `PUT /api/learning/toggle`).
+- **Nightly Aggregate Job (cron):**
+  ```bash
+  0 2 * * * cd /path/to/Mental-Health-Analyser-Serene && flask --app app run-learning-job
+  ```

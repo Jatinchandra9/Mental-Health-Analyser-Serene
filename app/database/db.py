@@ -116,6 +116,51 @@ CREATE TABLE IF NOT EXISTS conversation_memories (
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS chat_learning_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    session_id TEXT NOT NULL DEFAULT '',
+    conversation_id INTEGER,
+    assistant_message_id INTEGER,
+    user_message TEXT NOT NULL,
+    assistant_reply TEXT NOT NULL,
+    reply_style TEXT NOT NULL DEFAULT 'empathetic_prose',
+    feedback TEXT CHECK (feedback IN ('up', 'down')),
+    weak_signal TEXT,
+    is_crisis_excluded INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE SET NULL,
+    FOREIGN KEY (assistant_message_id) REFERENCES messages (id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS learned_preferences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    learning_enabled INTEGER NOT NULL DEFAULT 1,
+    preferences_json TEXT NOT NULL DEFAULT '{}',
+    summary_text TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS global_response_guidance (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guidance_key TEXT NOT NULL UNIQUE,
+    guidance_text TEXT NOT NULL,
+    support_count INTEGER NOT NULL DEFAULT 0,
+    positive_rate REAL NOT NULL DEFAULT 0.0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS learning_job_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    exchanges_reviewed INTEGER NOT NULL DEFAULT 0,
+    patterns_updated INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    ran_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 INDEXES_SQL = """
@@ -128,6 +173,8 @@ CREATE INDEX IF NOT EXISTS idx_mood_logs_user ON mood_logs (user_id, log_date DE
 CREATE INDEX IF NOT EXISTS idx_journal_user ON journal_entries (user_id, entry_date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_self_care_user ON self_care_logs (user_id, completed_date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_conv_memories_user ON conversation_memories (user_id, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_learning_logs_user ON chat_learning_logs (user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_learning_logs_msg ON chat_learning_logs (assistant_message_id);
 """
 
 

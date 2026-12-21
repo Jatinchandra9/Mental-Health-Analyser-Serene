@@ -64,7 +64,8 @@ class MindStagePhase3TestCase(unittest.TestCase):
 
     def test_all_pages_load_cleanly(self):
         for path, snippet in (
-            ("/", "How are you feeling today?"),
+            ("/", "A quiet space to"),
+            ("/home", "A quiet space to"),
             ("/analyzer", "Emotional Wellness Analyzer"),
             ("/dashboard", "Personal Dashboard"),
             ("/mood", "Mood Tracker"),
@@ -84,10 +85,18 @@ class MindStagePhase3TestCase(unittest.TestCase):
             self.assertIn("Serene", html)
             self.assertIn("serene-logo.svg", html)
 
-        # Protected /account redirects guests to /login
-        acct_redirect = self.client.get("/account")
-        self.assertEqual(acct_redirect.status_code, 302)
-        self.assertIn("/login", acct_redirect.headers["Location"])
+        # Protected /chat and /account redirect guests to /login
+        for prot in ("/chat", "/account"):
+            redir = self.client.get(prot)
+            self.assertEqual(redir.status_code, 302, prot)
+            self.assertIn("/login", redir.headers["Location"], prot)
+
+        # Once signed in, /chat loads cleanly
+        self._signup(self.client, "Guest Check", "guest_chat@example.com")
+        chat_ok = self.client.get("/chat")
+        self.assertEqual(chat_ok.status_code, 200)
+        self.assertIn("How are you feeling today?", chat_ok.get_data(as_text=True))
+        self.client.post("/logout")
 
         # Protected APIs reject guests with 401
         for endpoint in (

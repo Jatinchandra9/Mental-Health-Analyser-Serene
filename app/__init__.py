@@ -76,10 +76,11 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             if origin_host and origin_host != request.host:
                 return jsonify({"error": "Cross-origin request blocked (CSRF)."}), 403
 
+        json_body = request.get_json(silent=True)
         submitted = (
             request.headers.get("X-CSRF-Token")
             or request.form.get("csrf_token")
-            or (request.get_json(silent=True) or {}).get("csrf_token")
+            or (json_body.get("csrf_token") if isinstance(json_body, dict) else None)
         )
         if not verify_csrf_token(submitted):
             if request.path.startswith("/api/"):
@@ -113,8 +114,12 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             )
         # Prevent browser back-button caching of authenticated/personal pages
         if getattr(g, "user", None) is not None or request.path in (
+            "/chat",
             "/account",
             "/dashboard",
+            "/mood",
+            "/journal",
+            "/reports",
             "/memory",
             "/login",
             "/signup",
@@ -154,5 +159,16 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         if request.path.startswith("/api/"):
             return jsonify({"error": "Something went wrong on the server. Please try again."}), 500
         return render_template("errors/500.html"), 500
+
+    # Periodic de-identified aggregate learning job (cron: 0 2 * * * flask --app app run-learning-job)
+    @app.cli.command("run-learning-job")
+    def run_learning_job_command():
+        """Aggregate de-identified non-crisis feedback to refine global response guidance."""
+        import json as _json
+        from app.ai import run_nightly_aggregate_job
+        from app.database import get_db
+
+        result = run_nightly_aggregate_job(get_db())
+        print(_json.dumps(result, indent=2))
 
     return app

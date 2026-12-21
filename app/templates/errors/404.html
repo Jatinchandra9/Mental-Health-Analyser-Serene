@@ -9,7 +9,7 @@
       <span class="chip">404 Error</span>
       <h2>Page not found</h2>
       <p class="muted-sm">The page you requested could not be found.</p>
-      <a href="{{ url_for('main.chat') }}" class="btn-primary">Back to Chat Assistant</a>
+      <a href="{{ url_for('main.index') }}" class="btn-primary">{{ 'Back to Chat' if current_user else 'Back to Home' }}</a>
     </section>
   </div>
 {% endblock %}

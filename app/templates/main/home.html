@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} — A quiet space to understand your mind</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/serene-logo.svg') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}" />
+</head>
+<body>
+
+  <div class="wrap">
+    <header class="nav" aria-label="Main">
+      <a class="brand" href="{{ url_for('main.home') }}" aria-label="{{ app_name }} home">
+        <img
+          src="{{ url_for('static', filename='images/serene-logo.svg') }}"
+          alt=""
+          class="brand-logo"
+        />
+        <span>{{ app_name }}</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="{{ url_for('main.home') }}" aria-current="page">Home</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="{{ url_for('main.privacy') }}">Safety</a>
+      </nav>
+      {% if current_user %}
+        <a class="pill pill-dark" href="{{ url_for('main.chat') }}">Open Chat</a>
+      {% else %}
+        <a class="pill pill-dark" href="{{ url_for('auth.login', next='/chat') }}">Sign in</a>
+      {% endif %}
+    </header>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="wrap home-flash-wrap" role="status" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="home-flash home-flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <span class="badge">Mental wellness · AI powered</span>
+          <h1>A quiet space to <span class="accent">understand</span> your mind.</h1>
+          <p class="lede">Take a gentle emotional check-in, understand what you may be feeling, and have a private, empathetic conversation with {{ app_name }} — your AI wellness companion.</p>
+          <div class="actions">
+            {% if current_user %}
+              <a class="pill pill-dark" href="{{ url_for('main.chat') }}">
+                Continue to chat
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+            {% else %}
+              <a class="pill pill-dark" href="{{ url_for('auth.login', next='/chat') }}">
+                Begin your check-in
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+            {% endif %}
+            <a class="pill pill-light" href="#how-it-works">How it works</a>
+          </div>
+          <div class="trust">
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+              Private &amp; user-isolated
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              Guided by DASS-21 check-ins
+            </span>
+          </div>
+        </div>
+
+        <figure class="hero-media">
+          <img
+            src="{{ url_for('static', filename='images/serene-hero.jpg') }}"
+            alt="A person meditating calmly on a wooden dock overlooking a still lake at sunset"
+          />
+          <figcaption class="hero-caption">
+            <strong>Breathe in for 4. Hold for 7. Out for 8.</strong>
+            <span>Try one quiet breath before you begin</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="how" id="how-it-works">
+      <div class="wrap">
+        <p class="eyebrow">A gentle 3-step journey</p>
+        <h2>Small check-ins. <span class="accent">Meaningful clarity.</span></h2>
+
+        <div class="steps">
+          <article class="step step-1">
+            <div class="chip">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></svg>
+            </div>
+            <h3>Reflect</h3>
+            <p>Pause with a calm journal note, mood log, or the 21-item check-in covering mood, worry, and stress.</p>
+          </article>
+
+          <article class="step step-2">
+            <div class="chip">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </div>
+            <h3>Understand</h3>
+            <p>See what you may be feeling, its intensity, and one gentle suggestion — without confusing jargon.</p>
+          </article>
+
+          <article class="step step-3">
+            <div class="chip">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+            </div>
+            <h3>Talk it out</h3>
+            <p>Chat privately with {{ app_name }}, an empathetic AI companion that listens without judgment.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-section">
+      <div class="wrap">
+        <div class="cta">
+          <div class="cta-copy">
+            <p class="eyebrow">Ready when you are</p>
+            <h2>Your mind deserves a moment of care today.</h2>
+            {% if current_user %}
+              <a class="pill pill-pale" href="{{ url_for('main.chat') }}">
+                Open your chat
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+            {% else %}
+              <a class="pill pill-pale" href="{{ url_for('auth.login', next='/chat') }}">
+                Start free check-in
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </a>
+            {% endif %}
+          </div>
+          <div class="cta-media" aria-hidden="true">
+            <img
+              src="{{ url_for('static', filename='images/serene-logo.svg') }}"
+              alt=""
+              class="cta-logo-watermark"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img
+          src="{{ url_for('static', filename='images/serene-logo.svg') }}"
+          alt=""
+          class="brand-logo"
+        />
+        <span>{{ app_name }}</span>
+      </div>
+
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>Features</h4>
+          <ul>
+            <li><a href="{{ url_for('auth.login', next='/chat') }}">AI Chat</a></li>
+            <li><a href="{{ url_for('main.analyzer') }}">Emotion Analyzer</a></li>
+            <li><a href="{{ url_for('main.mood') }}">Mood Tracker</a></li>
+            <li><a href="{{ url_for('main.journal') }}">Journal</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Account &amp; Support</h4>
+          <ul>
+            <li><a href="{{ url_for('auth.login', next='/chat') }}">Sign in</a></li>
+            <li><a href="{{ url_for('auth.signup') }}">Create account</a></li>
+            <li><a href="{{ url_for('main.privacy') }}">Privacy &amp; Safety</a></li>
+            <li><a href="{{ url_for('main.dass') }}">DASS-21 Check-in</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="legal">
+        © 2026 {{ app_name }}. AI responses may be incorrect and are not a substitute for professional care.<br />
+        Support (India): <strong>Tele-MANAS 14416</strong> · Emergency: <strong>112</strong>
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>

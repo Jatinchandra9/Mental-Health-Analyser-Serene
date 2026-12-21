@@ -790,9 +790,11 @@ def log_self_care_activity(
             (user_id, clean_activity, completed_date.strip()),
         )
     else:
+        from datetime import date
+
         cursor = db.execute(
-            "INSERT INTO self_care_logs (user_id, activity) VALUES (?, ?)",
-            (user_id, clean_activity),
+            "INSERT INTO self_care_logs (user_id, activity, completed_date) VALUES (?, ?, ?)",
+            (user_id, clean_activity, date.today().isoformat()),
         )
     db.commit()
     row = db.execute(
@@ -994,3 +996,225 @@ def delete_conversation_memory(memory_id: int, user_id: int) -> bool:
     )
     db.commit()
     return cursor.rowcount > 0
+
+
+# =====================================================================
+# Live Adaptive Learning Logs & Preferences (Privacy-Preserving)
+# =====================================================================
+
+def get_learned_preferences(user_id: int) -> dict[str, Any]:
+    """Fetch (or lazily initialize) a user's live learned-preferences record."""
+    from app.ai.adaptive_learning import default_learned_state, summarize_learned_preferences
+
+    db = get_db()
+    row = db.execute(
+        "SELECT * FROM learned_preferences WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    if row is None:
+        fresh = default_learned_state()
+        db.execute(
+            """
+            INSERT OR IGNORE INTO learned_preferences (user_id, learning_enabled, preferences_json, summary_text)
+            VALUES (?, 1, ?, ?)
+            """,
+            (user_id, json.dumps(fresh), summarize_learned_preferences(fresh)),
+        )
+        db.commit()
+        return {
+            "learning_enabled": True,
+            "state": fresh,
+            "summary_text": summarize_learned_preferences(fresh),
+            "updated_at": None,
+        }
+    try:
+        parsed = json.loads(row["preferences_json"] or "{}")
+    except json.JSONDecodeError:
+        parsed = default_learned_state()
+    state = default_learned_state()
+    if isinstance(parsed, dict):
+        state.update(parsed)
+    return {
+        "learning_enabled": bool(row["learning_enabled"]),
+        "state": state,
+        "summary_text": row["summary_text"] or summarize_learned_preferences(state),
+        "updated_at": row["updated_at"],
+    }
+
+
+def save_learned_preferences(
+    user_id: int,
+    state: dict[str, Any],
+    *,
+    learning_enabled: bool | None = None,
+) -> dict[str, Any]:
+    """Persist updated learned-preferences state for a user."""
+    from app.ai.adaptive_learning import summarize_learned_preferences
+
+    current = get_learned_preferences(user_id)
+    enabled = current["learning_enabled"] if learning_enabled is None else bool(learning_enabled)
+    summary = summarize_learned_preferences(state)
+    db = get_db()
+    db.execute(
+        """
+        INSERT INTO learned_preferences (user_id, learning_enabled, preferences_json, summary_text, updated_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(user_id) DO UPDATE SET
+            learning_enabled = excluded.learning_enabled,
+            preferences_json = excluded.preferences_json,
+            summary_text = excluded.summary_text,
+            updated_at = datetime('now')
+        """,
+        (user_id, 1 if enabled else 0, json.dumps(state), summary),
+    )
+    db.commit()
+    return get_learned_preferences(user_id)
+
+
+def set_learning_enabled(user_id: int, enabled: bool) -> dict[str, Any]:
+    """Toggle whether Serene learns from this user's non-crisis conversations."""
+    current = get_learned_preferences(user_id)
+    return save_learned_preferences(user_id, current["state"], learning_enabled=enabled)
+
+
+def reset_user_learning(user_id: int) -> dict[str, Any]:
+    """Delete all per-user learning logs and reset learned preferences."""
+    from app.ai.adaptive_learning import default_learned_state
+
+    db = get_db()
+    removed_logs = db.execute(
+        "DELETE FROM chat_learning_logs WHERE user_id = ?",
+        (user_id,),
+    ).rowcount
+    db.commit()
+    fresh = default_learned_state()
+    saved = save_learned_preferences(user_id, fresh)
+    return {"deleted_logs": int(removed_logs), "learned": saved}
+
+
+def log_chat_learning_exchange(
+    *,
+    user_id: int,
+    session_id: str,
+    conversation_id: int | None,
+    assistant_message_id: int | None,
+    user_message: str,
+    assistant_reply: str,
+    reply_style: str,
+    weak_signal: str | None = None,
+    is_crisis_excluded: bool = False,
+) -> dict[str, Any] | None:
+    """Log a non-crisis exchange linked to user_id and session_id.
+
+    Safety rule: refuses to store content from crisis/self-harm messages.
+    """
+    if is_crisis_excluded:
+        return None
+    db = get_db()
+    cur = db.execute(
+        """
+        INSERT INTO chat_learning_logs (
+            user_id, session_id, conversation_id, assistant_message_id,
+            user_message, assistant_reply, reply_style, weak_signal, is_crisis_excluded
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+        """,
+        (
+            user_id,
+            str(session_id or "")[:64],
+            conversation_id,
+            assistant_message_id,
+            user_message[:4000],
+            assistant_reply[:6000],
+            reply_style,
+            weak_signal,
+        ),
+    )
+    db.commit()
+    row = db.execute("SELECT * FROM chat_learning_logs WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_last_learning_log(user_id: int, conversation_id: int | None = None) -> dict[str, Any] | None:
+    """Return the most recent non-crisis learning log row for implicit weak-signal checks."""
+    db = get_db()
+    if conversation_id is not None:
+        row = db.execute(
+            """
+            SELECT * FROM chat_learning_logs
+            WHERE user_id = ? AND conversation_id = ? AND is_crisis_excluded = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (user_id, conversation_id),
+        ).fetchone()
+    else:
+        row = db.execute(
+            """
+            SELECT * FROM chat_learning_logs
+            WHERE user_id = ? AND is_crisis_excluded = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (user_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def record_learning_feedback(
+    *,
+    user_id: int,
+    assistant_message_id: int,
+    rating: str,
+) -> dict[str, Any] | None:
+    """Attach thumbs up/down feedback to a logged exchange owned by user_id."""
+    if rating not in ("up", "down"):
+        return None
+    db = get_db()
+    row = db.execute(
+        """
+        SELECT * FROM chat_learning_logs
+        WHERE user_id = ? AND assistant_message_id = ? AND is_crisis_excluded = 0
+        ORDER BY id DESC LIMIT 1
+        """,
+        (user_id, assistant_message_id),
+    ).fetchone()
+    if row is None:
+        return None
+    prev_rating = row["feedback"]
+    db.execute(
+        "UPDATE chat_learning_logs SET feedback = ? WHERE id = ? AND user_id = ?",
+        (rating, row["id"], user_id),
+    )
+    db.commit()
+    updated = dict(row)
+    updated["feedback"] = rating
+    updated["previous_feedback"] = prev_rating
+    return updated
+
+
+def count_user_learning_logs(user_id: int) -> int:
+    db = get_db()
+    row = db.execute(
+        "SELECT COUNT(*) AS c FROM chat_learning_logs WHERE user_id = ? AND is_crisis_excluded = 0",
+        (user_id,),
+    ).fetchone()
+    return int(row["c"]) if row else 0
+
+
+def list_global_response_guidance(limit: int = 6) -> list[dict[str, Any]]:
+    db = get_db()
+    rows = db.execute(
+        """
+        SELECT guidance_key, guidance_text, support_count, positive_rate, updated_at
+        FROM global_response_guidance
+        ORDER BY positive_rate DESC, support_count DESC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_latest_learning_job_run() -> dict[str, Any] | None:
+    db = get_db()
+    row = db.execute("SELECT * FROM learning_job_runs ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(row) if row else None

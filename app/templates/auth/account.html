@@ -105,10 +105,10 @@
             </select>
           </div>
           <div class="field">
-            <label for="pref_model">Default ML Classifier</label>
+            <label for="pref_model">Reflection Style</label>
             <select id="pref_model" name="model" class="select-input">
-              <option value="rf" {% if preferences.settings.model == 'rf' %}selected{% endif %}>Random Forest Classifier</option>
-              <option value="lr" {% if preferences.settings.model == 'lr' %}selected{% endif %}>Logistic Regression</option>
+              <option value="rf" {% if preferences.settings.model == 'rf' %}selected{% endif %}>Standard wellness reflection</option>
+              <option value="lr" {% if preferences.settings.model == 'lr' %}selected{% endif %}>Balanced language reflection</option>
             </select>
           </div>
           <div class="field">

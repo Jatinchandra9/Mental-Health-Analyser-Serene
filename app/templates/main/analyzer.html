@@ -18,12 +18,9 @@
       <div class="card-header" style="margin-bottom:4px">
         <div>
           <h3>Enter text to analyze</h3>
-          <p class="muted-sm">Paste a journal entry, reflection, or message to inspect detected emotional signals and self-care ideas.</p>
+          <p class="muted-sm">Share a journal entry, reflection, or message to explore how you may be feeling and get gentle self-care ideas.</p>
         </div>
-        <select id="analyzerModelSelect" class="select-input analyzer-model-select" aria-label="Distress indicator model">
-          <option value="rf" selected>Distress: Random Forest</option>
-          <option value="lr">Distress: Logistic Regression</option>
-        </select>
+        <input type="hidden" id="analyzerModelSelect" value="rf" />
       </div>
 
       <label for="analyzerInput" class="sr-only">Text to analyze</label>

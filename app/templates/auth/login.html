@@ -64,7 +64,7 @@
       </form>
 
       <p class="auth-footer">
-        New to {{ app_name }}? <a href="{{ url_for('auth.signup') }}" class="inline-link">Create an account</a>
+        New to {{ app_name }}? <a href="{{ url_for('auth.signup', next=next_url) if next_url else url_for('auth.signup') }}" class="inline-link">Create an account</a>
       </p>
     </section>
   </div>

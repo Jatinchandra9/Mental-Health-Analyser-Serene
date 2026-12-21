@@ -9,9 +9,17 @@ import urllib.error
 import urllib.request
 from typing import Iterator
 
+from app.ai.emotional_understanding import understand_emotions
 from app.ai.memory_engine import build_memory_recall_question
 from app.ai.prompts import build_system_prompt
-from app.ai.safety import HELPLINE_TEXT, MEDICATION_REFUSAL_TEXT, SafetyResult, sanitize_output
+from app.ai.safety import (
+    CLARIFY_SAFETY_TEXT,
+    HELPLINE_TEXT,
+    IMMEDIATE_DANGER_TEXT,
+    MEDICATION_REFUSAL_TEXT,
+    SafetyResult,
+    sanitize_output,
+)
 from app.security import validate_llm_endpoint
 
 
@@ -84,6 +92,7 @@ def stream_local_llm(
     relevant_memories: list[dict] | None = None,
     safety_level: str = "safe",
     analysis_context: str = "",
+    adaptive_guidance: str = "",
 ) -> Iterator[str]:
     """Stream tokens from an allowlisted OpenAI-compatible local LLM server."""
     ok, reason = validate_llm_endpoint(endpoint)
@@ -96,6 +105,7 @@ def stream_local_llm(
         relevant_memories=relevant_memories,
         safety_level=safety_level,
         analysis_context=analysis_context,
+        adaptive_guidance=adaptive_guidance,
     )
     payload = json.dumps({
         "model": model_name or "llama3.2",
@@ -144,6 +154,7 @@ def call_local_llm(
     relevant_memories: list[dict] | None = None,
     safety_level: str = "safe",
     analysis_context: str = "",
+    adaptive_guidance: str = "",
 ) -> str | None:
     """Non-streaming wrapper around the local OpenAI-compatible LLM endpoint."""
     if not endpoint:
@@ -161,6 +172,7 @@ def call_local_llm(
                 relevant_memories=relevant_memories,
                 safety_level=safety_level,
                 analysis_context=analysis_context,
+                adaptive_guidance=adaptive_guidance,
             )
         )
         text = "".join(chunks).strip()
@@ -170,18 +182,11 @@ def call_local_llm(
 
 
 def _detect_topic(text: str) -> str | None:
+    u = understand_emotions(text)
+    if u.get("life_topic"):
+        return u["life_topic"]["topic"]
     low = text.lower()
-    if any(w in low for w in ("sleep", "insomnia", "tired", "exhausted", "can't sleep", "fatigue", "sleepless")):
-        return "sleep"
-    if any(w in low for w in ("exam", "study", "studies", "work", "deadline", "college", "school", "job", "pressure", "burnout", "tension", "तनाव")):
-        return "pressure"
-    if any(w in low for w in ("anxious", "anxiety", "panic", "worried", "heart racing", "overthinking", "nervous", "darr", "घबराहट", "चिंता")):
-        return "anxiety"
-    if any(w in low for w in ("lonely", "alone", "nobody", "isolated", "no friends", "disconnected", "akela", "अकेला")):
-        return "loneliness"
-    if any(w in low for w in ("sad", "उदास", "दुखी", "udaas", "dukhi", "cry", "crying", "hurt")):
-        return "sadness"
-    if any(w in low for w in ("happy", "good", "great", "better", "grateful", "relieved", "calm", "excited", "proud", "खुश", "khush")):
+    if u.get("positive_emotions") and not u.get("negative_emotions"):
         return "positive"
     if re.match(r"^(hi|hello|hey|good morning|good evening|good afternoon)\b", low.strip()):
         return "greeting"
@@ -210,6 +215,7 @@ def generate_empathetic_reply(
     safety_level: str | None = None,
     analysis_context: str = "",
     is_medication_request: bool = False,
+    style_hints: dict | None = None,
 ) -> str:
     """Context-aware, non-judgmental fallback reply adhering to all system prompt rules."""
     if crisis or safety_level == "crisis":
@@ -222,7 +228,7 @@ def generate_empathetic_reply(
         return sanitize_output(
             "Let's look at that **Emotional Analysis** gently together—remember, it only reflects "
             "wording signals in that single piece of text, not a diagnosis or your whole experience.\n\n"
-            f"**What the model noticed:** {analysis_context.strip()}\n\n"
+            f"**What stood out:** {analysis_context.strip()}\n\n"
             "**A grounded way to reflect:**\n"
             "- Notice whether those detected emotions actually match how you're feeling inside—it's completely okay if they don't.\n"
             "- Try a brief pause (4-4-6 breathing or writing down one honest sentence about what felt hardest).\n"
@@ -236,16 +242,40 @@ def generate_empathetic_reply(
             f"I'm sorry you're feeling weighed down right now. **{recall_q}**\n\n"
             "We can take it one small, manageable step at a time—whether that's a brief breathing reset "
             "or simply talking through what's coming up for you."
-            f"\n\n*(Using your approved memory context gently. ML text reading: **{stage.title()}** "
-            f"stage, {round(confidence * 100)}% confidence — not a medical diagnosis.)*"
         )
 
     history = history or []
-    topic = _detect_topic(user_msg)
-    prior_topic = _recent_context_topic(history)
-    is_follow_up = prior_topic is not None and topic is None
+    understanding = understand_emotions(user_msg, history=history)
+    low_clean = user_msg.lower().strip()
 
-    if topic == "greeting":
+    # 1. General mental well-being education (non-diagnostic)
+    if understanding.get("education"):
+        edu = understanding["education"]
+        return sanitize_output(
+            f"**{edu['title']}**\n\n{edu['body']}\n\n{edu['follow_up']}"
+        )
+
+    # 2. Contextual meaning (comparison, numbness, lonely around people, anger unclear cause, mixed feelings, etc.)
+    ctx_hit = understanding.get("context_hit")
+    if ctx_hit:
+        opener = ctx_hit["reply_opener"]
+        tip = ctx_hit["reply_tip"]
+        follow_up = ctx_hit["reply_question"]
+        if ai_personality == "structured":
+            body = (
+                f"{opener}\n\n**Suggested next steps:**\n"
+                f"- **Pause & notice:** {tip}\n"
+                f"- **Reflect:** {follow_up}"
+            )
+        elif ai_personality == "concise":
+            body = f"{opener} {follow_up}"
+        else:
+            body = f"{opener}\n\n{tip}\n\n{follow_up}"
+        shift_line = f"\n\n*{understanding['shift_note']}*" if understanding.get("shift_note") else ""
+        return sanitize_output(body + shift_line)
+
+    # 3. Greeting
+    if re.match(r"^(hi|hello|hey|good morning|good evening|good afternoon)\b", low_clean) and not understanding.get("emotions"):
         return (
             "Hi! I'm **Serene**, a supportive educational assistant here to listen without judgment. "
             "Whenever you're ready, tell me a little about how your day has been going—whether something's "
@@ -253,62 +283,41 @@ def generate_empathetic_reply(
             "What's on your mind today?"
         )
 
-    if topic == "positive":
-        return (
-            "It sounds like you've been having some steadier or lighter moments—I'm glad you shared that. "
-            "Noticing what helps when things feel calmer can be really grounding later on.\n\n"
+    # 4. Pure positive emotions (recognize achievements, gratitude, motivation)
+    if understanding.get("valence") == "positive":
+        pos_names = ", ".join(e.lower() for e in understanding["positive_emotions"][:3])
+        return sanitize_output(
+            f"It sounds like you're experiencing some lighter feelings ({pos_names})—I'm really glad you shared that. "
+            "Taking a moment to notice achievements or what brought that calm can help you stay connected to it later on.\n\n"
             "What do you think contributed most to feeling this way today?"
         )
 
-    topic_map = {
-        "sleep": (
-            "It sounds like running low on rest may have been wearing on you, and that can make everything else feel heavier.",
-            "Tonight, you might try stepping away from screens 30 minutes before bed, keeping the room dim, and jotting down tomorrow's worries on paper so your mind gets a break.",
-            "What usually keeps you up or drains your energy most at night?",
-        ),
-        "pressure": (
-            "From what you shared, it sounds like you could be carrying a lot of pressure right now.",
-            "If it helps, try picking just **one small 20-minute block** for the most urgent item, then take a 5-minute reset away from screens—stretch, breathe, or drink some water.",
-            "Which part of your workload or studies feels heaviest at the moment?",
-        ),
-        "anxiety": (
-            "It sounds like your mind may be working overtime right now, and that can feel exhausting to sit with.",
-            "You could try a **4-4-6 breathing reset** (inhale for 4 seconds, hold for 4, exhale gently for 6, repeated 4 times) or **5-4-3-2-1 grounding** using your surroundings.",
-            "Did something specific spark those feelings today, or has the tension been building quietly?",
-        ),
-        "loneliness": (
-            "It sounds like things may have felt isolating lately, and feeling disconnected can really hurt.",
-            "Even a tiny step can soften that weight—sending a quick message to someone you trust, spending a little time in a calm shared space, or writing out what you wish someone understood.",
-            "Is there one person in your life—even casually—you'd feel okay sending a short hello to?",
-        ),
-        "sadness": (
-            "It sounds like today may be feeling heavy or low, and I'm glad you felt able to share that here.",
-            "You don't need to force cheerfulness—a small anchor like water, stepping near daylight, or jotting down one honest sentence can help give that weight somewhere to sit.",
-            "What feels like the hardest part of today right now?",
-        ),
-    }
+    # 5. Broad life situations (breakups, grief, family conflict, friendship, body image, procrastination, anger, self-esteem, etc.)
+    lt = understanding.get("life_topic")
+    topic = _detect_topic(user_msg)
+    prior_topic = _recent_context_topic(history)
+    is_follow_up = prior_topic is not None and topic is None
 
-    turn_idx = len(history) // 2
-
-    if is_follow_up and prior_topic in topic_map:
-        label = {
-            "sleep": "sleep and exhaustion",
-            "pressure": "study or work pressure",
-            "anxiety": "anxiety and racing thoughts",
-            "loneliness": "feeling disconnected",
-            "sadness": "low mood",
-        }[prior_topic]
-        opener = f"Thank you for sharing more about what's been happening alongside the {label} you mentioned earlier."
-        _, tip, follow_up = topic_map[prior_topic]
-    elif topic in topic_map:
-        opener, tip, follow_up = topic_map[topic]
-        # Vary phrasing across repeated check-ins so replies never copy-paste identically
+    if lt:
+        opener = lt["opener"]
+        tip = lt["tip"]
+        follow_up = lt["question"]
+        turn_idx = len(history) // 2
         if turn_idx % 3 == 1:
             opener = "I'm still here listening with you. " + opener
             follow_up = "Would you like to unpack what happened just before this feeling picked up?"
         elif turn_idx % 3 == 2:
             opener = "Thank you for sticking with this check-in. " + opener
             follow_up = "What tiny moment of relief or support feels most realistic for the next hour?"
+    elif is_follow_up:
+        label = prior_topic.replace("_", " ")
+        opener = f"Thank you for sharing more about what's been happening alongside the {label} you mentioned earlier."
+        tip = "Take one gentle step at a time—you don't need to figure out everything in a single moment."
+        follow_up = "What feels most helpful to focus on right now?"
+    elif understanding.get("is_uncertain") and stage == "minimum":
+        opener = "Thank you for reaching out. It's a little hard to tell exactly how you're feeling from a short message, and I don't want to guess."
+        tip = "Take your time—you can share as much or as little as feels comfortable."
+        follow_up = "What's been on your mind most today?"
     else:
         openers = {
             "minimum": "Thank you for checking in—it sounds like you're taking a thoughtful moment to pause.",
@@ -344,7 +353,12 @@ def generate_empathetic_reply(
     if memory_summary and memory_summary.strip() and ai_personality != "concise":
         memory_note = "\n\n*(Keeping your saved preferences and context in mind.)*"
 
-    if ai_personality == "structured":
+    hints = style_hints or {}
+    effective_personality = hints.get("effective_personality", ai_personality)
+    validation_first = bool(hints.get("validation_first"))
+    avoid_lists = bool(hints.get("avoid_lists"))
+
+    if effective_personality == "structured" and not avoid_lists:
         body = (
             f"{opener}\n\n"
             f"**Suggested next steps:**\n"
@@ -352,18 +366,18 @@ def generate_empathetic_reply(
             f"- **Self-care:** {tip}\n"
             f"- **Follow-up:** {follow_up}"
         )
-    elif ai_personality == "calm_coach":
+    elif validation_first:
+        body = f"{opener}\n\nI'm here to listen with you—no need to rush into fixing anything yet.\n\n{follow_up}"
+    elif effective_personality == "calm_coach":
         body = f"{opener}\n\n**One calm step to try:** {tip}\n\n{follow_up}"
-    elif ai_personality == "concise":
-        body = f"{opener} {tip} {follow_up}"
+    elif effective_personality == "concise" or hints.get("concise"):
+        body = f"{opener} {follow_up}"
+    elif avoid_lists:
+        body = f"{opener}\n\n{follow_up}"
     else:
         body = f"{opener}\n\n{tip}\n\n{follow_up}"
 
-    stage_note = (
-        f"\n\n*ML text reading: **{stage.title()}** stage ({round(confidence * 100)}% model confidence). "
-        "Statistical estimate only, not a medical diagnosis.*"
-    )
-    return sanitize_output(f"{body}{support_note}{memory_note}{stage_note}")
+    return sanitize_output(f"{body}{support_note}{memory_note}")
 
 
 def stream_reply_chunks(text: str, delay_seconds: float = 0.025) -> Iterator[str]:
@@ -389,6 +403,8 @@ def generate_stream(
     memory_summary: str = "",
     relevant_memories: list[dict] | None = None,
     analysis_context: str = "",
+    adaptive_guidance: str = "",
+    style_hints: dict | None = None,
     delay_seconds: float = 0.025,
 ) -> Iterator[tuple[str, str]]:
     """
@@ -399,13 +415,14 @@ def generate_stream(
     """
     if safety.is_crisis:
         yield ("engine", "safety_guard")
-        note = (
-            "*(I notice you mentioned a story or fictional context—even so, I always keep support numbers "
-            "handy just in case.)*\n\n"
-            if safety.is_fictional_context
-            else ""
-        )
-        for chunk in stream_reply_chunks(note + HELPLINE_TEXT, delay_seconds=delay_seconds):
+        msg = IMMEDIATE_DANGER_TEXT if safety.is_imminent else HELPLINE_TEXT
+        for chunk in stream_reply_chunks(msg, delay_seconds=delay_seconds):
+            yield ("token", chunk)
+        return
+
+    if safety.is_clarify:
+        yield ("engine", "safety_guard")
+        for chunk in stream_reply_chunks(CLARIFY_SAFETY_TEXT, delay_seconds=delay_seconds):
             yield ("token", chunk)
         return
 
@@ -429,6 +446,7 @@ def generate_stream(
                 relevant_memories=relevant_memories,
                 safety_level=safety.level,
                 analysis_context=analysis_context,
+                adaptive_guidance=adaptive_guidance,
             ):
                 if not started:
                     yield ("engine", "ollama_local")
@@ -450,6 +468,7 @@ def generate_stream(
         history=history,
         safety_level=safety.level,
         analysis_context=analysis_context,
+        style_hints=style_hints,
     )
     yield ("engine", "hybrid_builtin")
     for chunk in stream_reply_chunks(fallback, delay_seconds=delay_seconds):

@@ -53,7 +53,11 @@ class Phase9TestMatrix(unittest.TestCase):
             follow_redirects=False,
         )
         self.assertEqual(login.status_code, 302)
-        self.assertTrue(login.headers["Location"].endswith("/dashboard"))
+        self.assertTrue(login.headers["Location"].endswith("/chat"))
+
+        chat_page = self.client.get("/chat")
+        self.assertEqual(chat_page.status_code, 200)
+        self.assertIn("How are you feeling today?", chat_page.get_data(as_text=True))
 
         dash = self.client.get("/dashboard")
         self.assertEqual(dash.status_code, 200)

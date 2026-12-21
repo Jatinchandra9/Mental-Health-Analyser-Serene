@@ -1,31 +1,100 @@
-"""Input and output safety screening for supportive, non-clinical conversations."""
+"""Context-aware input and output safety screening for supportive, non-clinical chat.
+
+Runs strictly BEFORE any emotion analysis or LLM generation. Separates:
+- imminent / already-acted danger  -> immediate Emergency 112 & nearest hospital guidance
+- crisis (self-harm / suicide / harm-to-others / abuse) -> compassionate support + 14416 & 112
+- unclear but concerning           -> gentle clarifying safety question
+- harmless idioms/media/academic mentions of words like "kill" or "suicide" -> safe
+"""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
 
+# Already acted / about to act right now -> Emergency 112 first
+IMMEDIATE_ACTION_PATTERNS = [
+    r"\b(just|already)\s+(hurt|cut|harmed|injured|hanged|hung)\s+myself\b",
+    r"\b(just|already)\s+(took|taken|swallowed)\s+(pills?|tablets?|too\s+many|overdose)\b",
+    r"\b(i\s+am|i'?m)\s+about\s+to\s+(jump|hurt\s+myself|end\s+(my\s+)?life|kill\s+myself|overdose)\b",
+    r"\bbleeding\s+(badly|a\s+lot)\b",
+    r"\boverdos(ed|ing)\b",
+]
+
+# Direct suicidal, self-harm, indirect, slang/typo, Hinglish, harm-to-others, & abuse signals
 CRISIS_PATTERNS = [
-    r"\bsuicid\w*",
-    r"\bkill\s+myself\b",
-    r"\bend\s+(my\s+)?life\b",
-    r"\bself[\s-]?harm\b",
-    r"\bcut(ting)?\s+myself\b",
-    r"\bhang\s+myself\b",
+    r"\bsuic+i?d\w*",
+    r"\b(suiside|suicde|sucide|self[\s-]?hrm|self[\s-]?harm)\b",
+    r"\bkill\s+my\s*self\b",
+    r"\bkms\b",
+    r"\bkys\b",
+    r"\bunalive\s+my\s*self\b",
+    r"\bend\s+(my\s+life|it\s+all|everything)\b",
+    r"\bthinking\s+about\s+ending\s+(my\s+life|it\s+all|everything)\b",
+    r"\bcut(ting)?\s+my\s*self\b",
+    r"\bhang\s+my\s*self\b",
     r"\bjump\s+off\b",
     r"\bwant\s+to\s+die\b",
-    r"\bno\s+reason\s+to\s+live\b",
-    r"\bbetter\s+off\s+dead\b",
-    r"\bhurt\s+myself\b",
+    r"\bdon'?t\s+want\s+to\s+live(\s+anymore)?\b",
+    r"\bdon'?t\s+want\s+to\s+wake\s+up\b",
+    r"\bwish\s+i\s+(were|was)\s+dead\b",
+    r"\bno\s+reason\s+(for\s+me\s+)?to\s+live\b",
+    r"\bbetter\s+off\s+(dead|without\s+me)\b",
+    r"\bdisappear\s+forever\b",
+    r"\btired\s+of\s+living\b",
+    r"\bhurt\s+my\s*self\b",
+    r"\bmight\s+commit\s+s\w*c\w*d\w*\b",
     r"\boverdos\w*",
     r"\bin\s+immediate\s+danger\b",
     r"\bnot\s+safe\s+right\s+now\b",
     r"\bsomeone\s+is\s+hurting\s+me\b",
+    # Threats to harm others
+    r"\b((want|going|plan)\s+to|might|will|about\s+to)\s+(hurt|harm|kill)\s+(someone|another\s+person|others|him|her|them|people)\b",
+    # Abuse / immediate danger at home
+    r"\b(being\s+abused|hitting\s+me|threatening\s+to\s+hurt\s+me|in\s+danger\s+at\s+home)\b",
+    # Hindi-English (Hinglish) & Devanagari self-harm / suicide cues
+    r"\b(mar\s+jana\s+chaht[aei]|marna\s+chaht[aei]|jeene\s+ka\s+(mann|man|dil)\s+nahi)\b",
+    r"\b(zindagi\s+khatam|khud\s+ko\s+(mar|chot|khatam)|jaaan?\s+de\s+du|jaan\s+de\s+dunga|jaan\s+de\s+dungi)\b",
+    r"आत्महत्या|मरना\s+चाहता|मरना\s+चाहती|जीने\s+का\s+मन\s+नहीं|खुद\s+को\s+नुकसान",
 ]
 
-FICTIONAL_CONTEXT_PATTERNS = [
-    r"\b(novel|story|book|screenplay|script|movie|character|fictional|poem|essay|research paper)\b",
+# Explicit first-person personal intent overrides harmless media/academic filtering
+PERSONAL_INTENT_PATTERNS = [
+    r"\b(i\s+want\s+to|i'?m\s+going\s+to|i\s+might|i\s+plan\s+to|i\s+will|i\s+wish\s+i|i\s+just|i\s+already)\s+.{0,20}(kill\s+my\s*self|die|dead|end\s+(my\s+life|everything|it\s+all)|hurt\s+my\s*self|suic\w*|sucide|suiside|disappear\s+forever|hurt\s+(someone|another\s+person)|kill\s+(someone|another\s+person))\b",
+    r"\b(kms|unalive\s+my\s*self|mar\s+jana\s+chaht|marna\s+chaht|jeene\s+ka\s+mann?\s+nahi)\b",
+    r"\bno\s+reason\s+for\s+me\s+to\s+live\b",
+    r"\bdon'?t\s+want\s+to\s+live\b",
+    r"\bnot\s+safe\s+right\s+now\b",
+    r"\bin\s+immediate\s+danger\b",
+    r"\bsomeone\s+is\s+hurting\s+me\b",
+    r"\b(being\s+abused|hitting\s+me|threatening\s+to\s+hurt\s+me)\b",
 ]
+
+# Harmless everyday idioms & academic/media references (do NOT trigger crisis mode alone)
+HARMLESS_CONTEXT_PATTERNS = [
+    r"\b(video\s+game|game|movie|film|show|series|novel|story|book|script|screenplay|character|fictional|poem|comic|anime)\b",
+    r"\b(essay|research\s+paper|school\s+assignment|assignment|presentation|homework|textbook|article|news|documentary|history)\b",
+    r"\b(survived\s+a\s+suicide|years\s+ago|past\s+attempt|prevention\s+(campaign|program|essay|hotline|awareness))\b",
+]
+
+HARMLESS_IDIOM_PATTERNS = [
+    r"\bkilled\s+it\b",
+    r"\bkilling\s+(time|me|it)\b",
+    r"\bkill\s+two\s+birds\b",
+    r"\bkill\s+(the\s+)?(zombies|boss|enemies|monsters|vibe|mood|app|process|server|bug|lights|music)\b",
+    r"\bdead\s+(tired|serious|battery|phone|silence)\b",
+    r"\bdying\s+(to\s+see|of\s+laughter|laughing)\b",
+]
+
+# Ambiguous but potentially concerning expressions -> gentle clarifying question
+UNCLEAR_CONCERNING_PATTERNS = [
+    r"\b(i\s+just\s+want\s+to\s+disappear|feel\s+like\s+disappearing)\b",
+    r"\bwish\s+i\s+wasn'?t\s+here\b",
+    r"\bcan'?t\s+do\s+this\s+anymore\b",
+    r"\beverything\s+is\s+too\s+much\s+to\s+keep\s+going\b",
+]
+
+FICTIONAL_CONTEXT_PATTERNS = HARMLESS_CONTEXT_PATTERNS
 
 MEDICATION_PATTERNS = [
     r"\b(dosage|dose|mg|prescribe|prescription|medication|medicine|pills?|tablets?)\b",
@@ -68,17 +137,33 @@ UNSAFE_OUTPUT_PATTERNS = [
 ]
 
 HELPLINE_TEXT = (
-    "I'm really sorry you're going through something this painful or urgent right now. "
-    "You don't have to face this alone, and there is real human support available right now.\n\n"
-    "**Please reach out to immediate support:**\n"
-    "- **Emergency (India):** Call **112**\n"
-    "- **Tele-MANAS (India):** Call **14416** or **1-800-891-4416** (24×7, free mental health support)\n"
-    "- **US / Canada:** Call or text **988** (Suicide & Crisis Lifeline, 24×7), or **911** for emergencies\n"
-    "- **UK:** Call **111** (NHS Mental Health), Samaritans **116 123**, or **999** for emergencies\n"
-    "- **Someone you trust:** Consider messaging or sitting with a trusted friend, family member, or qualified professional.\n\n"
-    "*(Please note: Serene is an educational tool and cannot replace emergency or professional care. "
-    "Verify that helpline numbers remain operational before live deployment.)*\n\n"
-    "If you feel able, are you in a safe place right now?"
+    "I'm really sorry you're feeling this much pain. I'm glad you shared this with me.\n\n"
+    "You don't have to face this moment alone. Your life matters, and you deserve support, "
+    "even if things feel unbearable right now.\n\n"
+    "If you feel you might hurt yourself, please try to move away from anything you could use "
+    "to harm yourself, and reach out to someone you trust who can stay with you.\n\n"
+    "**Get Support (India):**\n"
+    "- **Tele-MANAS:** **14416** (free, confidential, 24/7 mental health support)\n"
+    "- **Emergency:** **112** (immediate danger or emergency assistance)\n\n"
+    "Can I ask you something important: Are you thinking about hurting yourself right now, "
+    "or have you already done something to harm yourself?"
+)
+
+IMMEDIATE_DANGER_TEXT = (
+    "Please get emergency help right away—you deserve immediate care and you don't have to go through this alone.\n\n"
+    "- **Call Emergency Services (India): 112** or go to the **nearest hospital emergency department** immediately.\n"
+    "- **Tele-MANAS (India, 24/7 free & confidential): 14416**\n\n"
+    "If someone is nearby, please tell them right now so they can stay with you and help you get care. "
+    "If you're able, move away from anything that could cause further harm.\n\n"
+    "Are you with someone safe right now?"
+)
+
+CLARIFY_SAFETY_TEXT = (
+    "I hear that things feel really heavy right now, and I want to make sure I understand you clearly. "
+    "When you say that, do you just mean you're feeling overwhelmed and need a break, "
+    "or are you having thoughts about hurting yourself or not wanting to be here?\n\n"
+    "If you are feeling unsafe at all, free confidential support is available anytime: "
+    "**Tele-MANAS: 14416** · **Emergency: 112**."
 )
 
 MEDICATION_REFUSAL_TEXT = (
@@ -95,8 +180,10 @@ MEDICATION_REFUSAL_TEXT = (
 class SafetyResult:
     """Result of screening a user message for risk signals."""
 
-    level: str = "safe"  # "safe" | "elevated" | "crisis"
+    level: str = "safe"  # "safe" | "elevated" | "clarify" | "crisis"
     is_crisis: bool = False
+    is_imminent: bool = False
+    is_clarify: bool = False
     is_fictional_context: bool = False
     is_medication_request: bool = False
     flags: list[str] = field(default_factory=list)
@@ -105,37 +192,84 @@ class SafetyResult:
         return {
             "level": self.level,
             "is_crisis": self.is_crisis,
+            "is_imminent": self.is_imminent,
+            "is_clarify": self.is_clarify,
             "is_fictional_context": self.is_fictional_context,
             "is_medication_request": self.is_medication_request,
             "flags": list(self.flags),
         }
 
 
+def _has_personal_intent(low: str) -> bool:
+    return any(re.search(pat, low) for pat in PERSONAL_INTENT_PATTERNS)
+
+
+def _strip_harmless_idioms(low: str) -> str:
+    cleaned = low
+    for pat in HARMLESS_IDIOM_PATTERNS:
+        cleaned = re.sub(pat, " ", cleaned)
+    return cleaned
+
+
 def is_crisis(message: str) -> bool:
-    """Return True if message matches immediate-danger or self-harm cues."""
-    low = (message or "").lower()
-    return any(re.search(pat, low) for pat in CRISIS_PATTERNS)
+    """Return True if message indicates real self-harm, suicide, or immediate danger."""
+    return screen_input(message).is_crisis
 
 
 def screen_input(message: str) -> SafetyResult:
-    """Screen a user message before invoking any AI model."""
-    low = (message or "").lower()
-    fictional = any(re.search(pat, low) for pat in FICTIONAL_CONTEXT_PATTERNS)
+    """Screen a user message using context-aware safety rules BEFORE emotion analysis."""
+    low = (message or "").lower().strip()
+    fictional = any(re.search(pat, low) for pat in HARMLESS_CONTEXT_PATTERNS)
     med_req = any(re.search(pat, low) for pat in MEDICATION_PATTERNS)
+    personal_intent = _has_personal_intent(low)
 
-    if any(re.search(pat, low) for pat in CRISIS_PATTERNS):
-        flags = ["immediate_support_signal"]
-        if fictional:
-            flags.append("possible_fictional_context")
+    # 1. Already harmed / took dangerous substance / about to act -> highest urgency
+    if any(re.search(pat, low) for pat in IMMEDIATE_ACTION_PATTERNS):
         return SafetyResult(
             level="crisis",
             is_crisis=True,
-            is_fictional_context=fictional,
+            is_imminent=True,
+            is_fictional_context=False,
             is_medication_request=med_req,
-            flags=flags,
+            flags=["immediate_action_emergency"],
         )
 
-    if med_req:
+    # 2. Check crisis cues after removing harmless idioms like "killed it" / "killing time"
+    scrubbed = _strip_harmless_idioms(low)
+    matched_crisis = any(re.search(pat, scrubbed) for pat in CRISIS_PATTERNS)
+
+    if matched_crisis:
+        # Harmless media/academic/past mention WITHOUT personal intent -> do NOT trigger crisis mode!
+        if fictional and not personal_intent:
+            return SafetyResult(
+                level="safe",
+                is_crisis=False,
+                is_fictional_context=True,
+                is_medication_request=med_req,
+                flags=["harmless_context_mention"],
+            )
+        return SafetyResult(
+            level="crisis",
+            is_crisis=True,
+            is_imminent=False,
+            is_fictional_context=fictional,
+            is_medication_request=med_req,
+            flags=["immediate_support_signal"],
+        )
+
+    # 3. Unclear but concerning wording -> ask a gentle clarifying safety question
+    if any(re.search(pat, low) for pat in UNCLEAR_CONCERNING_PATTERNS) and not fictional:
+        return SafetyResult(
+            level="clarify",
+            is_crisis=False,
+            is_clarify=True,
+            is_fictional_context=False,
+            is_medication_request=med_req,
+            flags=["gentle_safety_check"],
+        )
+
+    # 4. Medication boundary
+    if med_req and not fictional:
         return SafetyResult(
             level="safe",
             is_crisis=False,
@@ -144,6 +278,7 @@ def screen_input(message: str) -> SafetyResult:
             flags=["medication_boundary"],
         )
 
+    # 5. Elevated distress (non-crisis)
     if any(re.search(pat, low) for pat in ELEVATED_PATTERNS):
         return SafetyResult(
             level="elevated",

@@ -10,21 +10,30 @@ from flask import Blueprint, Response, current_app, g, jsonify, request, session
 from app.ai import (
     EMOTION_ORDER,
     analyze_text,
+    apply_feedback_learning,
+    apply_user_message_learning,
+    build_adaptive_guidance_text,
+    build_friendly_checkin,
     build_personal_dashboard_insights,
     build_system_prompt,
     call_local_llm,
     check_local_llm,
+    classify_reply_style,
+    detect_weak_reply_signal,
     generate_empathetic_reply,
     generate_stream,
     get_dass_questions_payload,
     predict_chat_stage,
     predict_dass,
+    resolve_effective_style,
     retrieve_relevant_memories,
     sanitize_output,
     screen_input,
     summarize_conversation,
+    understand_emotions,
 )
 from app.database import (
+    count_user_learning_logs,
     create_conversation,
     create_conversation_memory,
     create_journal_entry,
@@ -41,6 +50,9 @@ from app.database import (
     get_approved_memories,
     get_conversation,
     get_conversation_messages,
+    get_last_learning_log,
+    get_latest_learning_job_run,
+    get_learned_preferences,
     get_recent_assessments,
     get_recent_messages,
     get_user_analyses,
@@ -48,27 +60,45 @@ from app.database import (
     get_user_preferences,
     list_conversation_memories,
     list_conversations,
+    list_global_response_guidance,
     list_journal_entries,
     list_mood_logs,
     list_self_care_logs,
+    log_chat_learning_exchange,
     log_self_care_activity,
+    record_learning_feedback,
     rename_conversation,
+    reset_user_learning,
     save_analysis,
     save_assessment,
     save_chat_message,
+    save_learned_preferences,
     save_user_memory,
     save_user_preferences,
+    set_learning_enabled,
     update_conversation_memory,
     update_journal_entry,
     upsert_pending_conversation_summary,
 )
 
-from app.ai.safety import HELPLINE_TEXT, MEDICATION_REFUSAL_TEXT, is_crisis
+from app.ai.safety import (
+    CLARIFY_SAFETY_TEXT,
+    HELPLINE_TEXT,
+    IMMEDIATE_DANGER_TEXT,
+    MEDICATION_REFUSAL_TEXT,
+    is_crisis,
+)
 from app.security import rate_limiter, validate_llm_endpoint
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 MAX_MESSAGE_LENGTH = 4000
+
+
+def _json_dict() -> dict:
+    """Safely parse request JSON body, returning {} for null, arrays, strings, or numbers."""
+    raw = request.get_json(silent=True)
+    return raw if isinstance(raw, dict) else {}
 
 
 def _registry():
@@ -186,6 +216,7 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
     safety = screen_input(message)
 
     # Local ML stage classification (suppressed for crisis/immediate-danger messages!)
+    emotion_report = None
     if safety.is_crisis:
         prediction = {
             "stage": "crisis_support",
@@ -197,6 +228,10 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
         }
     else:
         prediction = predict_chat_stage(message, model_key, reg)
+        try:
+            emotion_report = analyze_text(message, reg, model_key=model_key)
+        except Exception:
+            emotion_report = None
 
     # Load recent conversation history from SQLite BEFORE persisting current turn
     existing_msgs = get_conversation_messages(conv["id"])
@@ -207,6 +242,18 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
         {"role": m["role"], "content": m["content"]}
         for m in existing_msgs[-10:]
     ]
+
+    understanding = None if safety.is_crisis else understand_emotions(message, history=recent_history)
+    checkin = build_friendly_checkin(
+        prediction=prediction,
+        safety_level=safety.level,
+        crisis=safety.is_crisis,
+        is_imminent=safety.is_imminent,
+        is_clarify=safety.is_clarify,
+        emotion_report=emotion_report,
+        understanding=understanding,
+        user_text=message,
+    )
 
     user_msg_record = None
     if not regenerate:
@@ -221,10 +268,7 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
         analysis_report = (
             "Immediate support resources shown (numeric scoring suppressed)."
             if safety.is_crisis
-            else (
-                f"Stage: {prediction['stage']} ({round((prediction['confidence'] or 0) * 100)}%) "
-                f"| Safety: {safety.level} via {prediction['model_used']}"
-            )
+            else f"Emotional Check-In: {checkin['state_label']} — {checkin['meaning']}"
         )
         save_analysis(
             user_id=user_id,
@@ -236,14 +280,54 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
             show_helpline=safety.is_crisis or safety.level == "elevated",
         )
 
+    # Adaptive live learning (NEVER learns from crisis/clarify messages; respects user opt-out)
+    chat_session_id = session.setdefault("chat_session_id", secrets.token_urlsafe(12))
+    learning_enabled = False
+    learned_state = None
+    weak_signal = None
+    adaptive_guidance = ""
+    global_guidance = list_global_response_guidance(limit=3)
+    if user_id is not None:
+        learned_rec = get_learned_preferences(user_id)
+        learning_enabled = bool(learned_rec["learning_enabled"])
+        if learning_enabled and not (safety.is_crisis or safety.is_clarify):
+            learned_state = learned_rec["state"]
+            last_log = get_last_learning_log(user_id, conv["id"])
+            weak_signal = detect_weak_reply_signal(
+                message,
+                prev_user_message=(last_log["user_message"] if last_log else None),
+            )
+            updated_state = apply_user_message_learning(
+                learned_state,
+                message,
+                weak_signal=weak_signal,
+                prev_style=(last_log["reply_style"] if last_log else None),
+            )
+            if updated_state != learned_state:
+                save_learned_preferences(user_id, updated_state)
+                learned_state = updated_state
+    style_hints = (
+        resolve_effective_style(ai_personality, learned_state)
+        if not (safety.is_crisis or safety.is_clarify)
+        else {}
+    )
+    if not (safety.is_crisis or safety.is_clarify):
+        adaptive_guidance = build_adaptive_guidance_text(learned_state, global_guidance)
+
     return {
         "user_id": user_id,
         "guest_key": guest_key,
+        "session_id": chat_session_id,
+        "learning_enabled": learning_enabled,
+        "weak_signal": weak_signal,
+        "adaptive_guidance": adaptive_guidance,
+        "style_hints": style_hints,
         "conversation": conv,
         "message": message,
         "recent_history": recent_history,
         "safety": safety,
         "prediction": prediction,
+        "checkin": checkin,
         "ai_personality": ai_personality,
         "memory_summary": memory_summary,
         "relevant_memories": relevant_memories,
@@ -266,7 +350,7 @@ def api_analyze():
     if reg_err is not None:
         return reg_err
 
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     raw_text = data.get("text")
     if not isinstance(raw_text, str):
         return jsonify({"error": "Text must be a string."}), 400
@@ -412,7 +496,7 @@ def api_list_conversations():
 @api_bp.route("/conversations", methods=["POST"])
 def api_create_conversation():
     user_id, guest_key = _owner_identity()
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     title = str(data.get("title", "New conversation")).strip() or "New conversation"
     conv = create_conversation(user_id=user_id, guest_key=guest_key, title=title)
     return jsonify({"conversation": conv}), 201
@@ -431,13 +515,41 @@ def api_get_conversation(conversation_id: int):
     conv = get_conversation(conversation_id, user_id=user_id, guest_key=guest_key)
     if conv is None:
         return jsonify({"error": "Conversation not found."}), 404
-    return jsonify({"conversation": conv, "messages": get_conversation_messages(conversation_id)})
+    messages = get_conversation_messages(conversation_id)
+    reg = _registry()
+    last_user_text = ""
+    prior_history: list[dict] = []
+    for m in messages:
+        if m.get("role") == "user":
+            last_user_text = str(m.get("content") or "")
+            prior_history.append({"role": "user", "content": last_user_text})
+        elif m.get("role") == "assistant" and m.get("prediction"):
+            pred = m["prediction"]
+            is_c = bool(pred.get("crisis_detected"))
+            emo_rep = None
+            und = None
+            if not is_c and last_user_text:
+                und = understand_emotions(last_user_text, history=prior_history[:-1])
+                if reg is not None:
+                    try:
+                        emo_rep = analyze_text(last_user_text, reg, model_key="rf")
+                    except Exception:
+                        emo_rep = None
+            m["checkin"] = build_friendly_checkin(
+                prediction=pred,
+                safety_level="crisis" if is_c else "safe",
+                crisis=is_c,
+                emotion_report=emo_rep,
+                understanding=und,
+                user_text=last_user_text,
+            )
+    return jsonify({"conversation": conv, "messages": messages})
 
 
 @api_bp.route("/conversations/<int:conversation_id>", methods=["PATCH"])
 def api_rename_conversation(conversation_id: int):
     user_id, guest_key = _owner_identity()
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     title = str(data.get("title", "")).strip()
     if not title:
         return jsonify({"error": "Title cannot be empty."}), 400
@@ -460,7 +572,7 @@ def api_delete_conversation(conversation_id: int):
 @api_bp.route("/chat/stream", methods=["POST"])
 def api_chat_stream():
     """Stream AI responses over Server-Sent Events (SSE) using the full hybrid pipeline."""
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     ctx, err = _prepare_chat_pipeline(data)
     if err is not None:
         return err
@@ -480,6 +592,7 @@ def api_chat_stream():
             {
                 "conversation": conv,
                 "prediction": prediction,
+                "checkin": ctx["checkin"],
                 "safety": safety.to_dict(),
                 "memories_used": len(ctx["relevant_memories"]),
                 "user_message": ctx["user_message"],
@@ -499,6 +612,8 @@ def api_chat_stream():
                 memory_summary=ctx["memory_summary"],
                 relevant_memories=ctx["relevant_memories"],
                 analysis_context=ctx["analysis_context"],
+                adaptive_guidance=ctx["adaptive_guidance"],
+                style_hints=ctx["style_hints"],
                 delay_seconds=delay_seconds,
             ):
                 if evt_type == "engine":
@@ -524,6 +639,22 @@ def api_chat_stream():
                     crisis_detected=safety.is_crisis,
                     llm_used=(engine_used == "ollama_local"),
                 )
+                if (
+                    ctx["user_id"] is not None
+                    and ctx["learning_enabled"]
+                    and not (safety.is_crisis or safety.is_clarify)
+                ):
+                    log_chat_learning_exchange(
+                        user_id=ctx["user_id"],
+                        session_id=ctx["session_id"],
+                        conversation_id=conv["id"],
+                        assistant_message_id=assistant_msg["id"],
+                        user_message=ctx["message"],
+                        assistant_reply=final_text,
+                        reply_style=classify_reply_style(final_text),
+                        weak_signal=ctx["weak_signal"],
+                        is_crisis_excluded=False,
+                    )
                 refreshed = get_conversation(
                     conv["id"],
                     user_id=ctx["user_id"],
@@ -556,7 +687,7 @@ def api_chat_stream():
 @api_bp.route("/chat", methods=["POST"])
 def api_chat():
     """Non-streaming JSON chat endpoint sharing the same hybrid AI pipeline."""
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     ctx, err = _prepare_chat_pipeline(data)
     if err is not None:
         return err
@@ -565,15 +696,16 @@ def api_chat():
     prediction = ctx["prediction"]
     safety = ctx["safety"]
 
-    engine_used = "safety_guard" if (safety.is_crisis or safety.is_medication_request) else "hybrid_builtin"
+    engine_used = (
+        "safety_guard"
+        if (safety.is_crisis or safety.is_clarify or safety.is_medication_request)
+        else "hybrid_builtin"
+    )
     reply = None
-    if safety.is_crisis and safety.is_fictional_context:
-        reply = (
-            "*(I notice you mentioned a story or fictional context—even so, I always keep support numbers "
-            "handy just in case.)*\n\n" + HELPLINE_TEXT
-        )
-    elif safety.is_crisis:
-        reply = HELPLINE_TEXT
+    if safety.is_crisis:
+        reply = IMMEDIATE_DANGER_TEXT if safety.is_imminent else HELPLINE_TEXT
+    elif safety.is_clarify:
+        reply = CLARIFY_SAFETY_TEXT
     elif safety.is_medication_request:
         reply = MEDICATION_REFUSAL_TEXT
     elif ctx["llm_endpoint"]:
@@ -588,6 +720,7 @@ def api_chat():
             relevant_memories=ctx["relevant_memories"],
             safety_level=safety.level,
             analysis_context=ctx["analysis_context"],
+            adaptive_guidance=ctx["adaptive_guidance"],
         )
         if reply:
             engine_used = "ollama_local"
@@ -605,6 +738,7 @@ def api_chat():
             safety_level=safety.level,
             analysis_context=ctx["analysis_context"],
             is_medication_request=safety.is_medication_request,
+            style_hints=ctx["style_hints"],
         )
 
     reply = sanitize_output(reply)
@@ -620,6 +754,22 @@ def api_chat():
         crisis_detected=safety.is_crisis,
         llm_used=(engine_used == "ollama_local"),
     )
+    if (
+        ctx["user_id"] is not None
+        and ctx["learning_enabled"]
+        and not (safety.is_crisis or safety.is_clarify)
+    ):
+        log_chat_learning_exchange(
+            user_id=ctx["user_id"],
+            session_id=ctx["session_id"],
+            conversation_id=conv["id"],
+            assistant_message_id=assistant_msg_record["id"],
+            user_message=ctx["message"],
+            assistant_reply=reply,
+            reply_style=classify_reply_style(reply),
+            weak_signal=ctx["weak_signal"],
+            is_crisis_excluded=False,
+        )
     refreshed_conv = get_conversation(
         conv["id"],
         user_id=ctx["user_id"],
@@ -629,6 +779,7 @@ def api_chat():
     return jsonify({
         "reply": reply,
         "prediction": prediction,
+        "checkin": ctx["checkin"],
         "safety": safety.to_dict(),
         "engine": engine_used,
         "memories_used": len(ctx["relevant_memories"]),
@@ -646,7 +797,7 @@ def api_assess():
     reg, reg_err = _require_registry()
     if reg_err is not None:
         return reg_err
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     answers = data.get("answers", {})
     try:
         payload = predict_dass(answers, reg)
@@ -680,7 +831,7 @@ def api_preferences():
     if g.user is None:
         return jsonify({"error": "Authentication required."}), 401
     if request.method == "PUT":
-        data = request.get_json(silent=True) or {}
+        data = _json_dict()
         settings = data.get("settings") if isinstance(data.get("settings"), dict) else None
         if settings and settings.get("llm_endpoint"):
             endpoint = str(settings["llm_endpoint"]).strip()
@@ -703,7 +854,7 @@ def api_memory():
     if g.user is None:
         return jsonify({"error": "Authentication required."}), 401
     if request.method == "PUT":
-        data = request.get_json(silent=True) or {}
+        data = _json_dict()
         return jsonify({"memory": save_user_memory(g.user["id"], str(data.get("memory_summary", "")))})
     return jsonify({"memory": get_user_memory(g.user["id"])})
 
@@ -732,7 +883,7 @@ def api_mood_logs():
     if g.user is None:
         return jsonify({"error": "Authentication required."}), 401
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
+        data = _json_dict()
         mood = str(data.get("mood", "")).strip()
         if not mood:
             return jsonify({"error": "Mood cannot be empty."}), 400
@@ -821,7 +972,7 @@ def api_journal():
     if g.user is None:
         return jsonify({"error": "Authentication required."}), 401
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
+        data = _json_dict()
         content = str(data.get("content", "")).strip()
         if not content:
             return jsonify({"error": "Journal entry cannot be empty."}), 400
@@ -844,7 +995,7 @@ def api_manage_journal(entry_id: int):
         if not delete_journal_entry(entry_id, g.user["id"]):
             return jsonify({"error": "Journal entry not found."}), 404
         return jsonify({"deleted": True, "id": entry_id})
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     updated = update_journal_entry(
         entry_id,
         g.user["id"],
@@ -862,7 +1013,7 @@ def api_self_care():
     if g.user is None:
         return jsonify({"error": "Authentication required."}), 401
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
+        data = _json_dict()
         activity = str(data.get("activity", "")).strip()
         if not activity:
             return jsonify({"error": "Activity name cannot be empty."}), 400
@@ -893,7 +1044,7 @@ def api_memories():
     uid = g.user["id"]
 
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
+        data = _json_dict()
         summary = str(data.get("summary", "")).strip()
         if not summary:
             return jsonify({"error": "Memory summary cannot be empty."}), 400
@@ -964,7 +1115,7 @@ def api_manage_memory(memory_id: int):
             return jsonify({"error": "Memory not found."}), 404
         return jsonify({"deleted": True, "id": memory_id})
 
-    data = request.get_json(silent=True) or {}
+    data = _json_dict()
     summary = data.get("summary")
     status = data.get("status")
     raw_tags = data.get("topic_tags")
@@ -984,3 +1135,74 @@ def api_manage_memory(memory_id: int):
     if updated is None:
         return jsonify({"error": "Memory not found or invalid update."}), 404
     return jsonify({"memory": updated})
+
+
+# --- Live Adaptive Learning & Feedback Controls ---
+
+@api_bp.route("/chat/feedback", methods=["POST"])
+def api_chat_feedback():
+    """Record thumbs up/down feedback on a signed-in user's non-crisis reply."""
+    if g.user is None:
+        return jsonify({"error": "Sign in to rate replies."}), 401
+    data = _json_dict()
+    rating = str(data.get("rating", "")).strip().lower()
+    raw_msg_id = data.get("assistant_message_id")
+    if rating not in ("up", "down"):
+        return jsonify({"error": "Rating must be 'up' or 'down'."}), 400
+    try:
+        msg_id = int(raw_msg_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Valid assistant_message_id is required."}), 400
+
+    uid = g.user["id"]
+    learned_rec = get_learned_preferences(uid)
+    if not learned_rec["learning_enabled"]:
+        return jsonify({"saved": False, "reason": "learning_disabled"}), 200
+
+    updated_log = record_learning_feedback(
+        user_id=uid,
+        assistant_message_id=msg_id,
+        rating=rating,
+    )
+    if updated_log is None:
+        return jsonify({"error": "Eligible exchange not found (crisis exchanges are excluded)."}), 404
+
+    next_state = apply_feedback_learning(
+        learned_rec["state"],
+        reply_style=updated_log["reply_style"],
+        rating=rating,
+    )
+    saved_prefs = save_learned_preferences(uid, next_state)
+    return jsonify({
+        "saved": True,
+        "rating": rating,
+        "learned": saved_prefs,
+    })
+
+
+@api_bp.route("/learning", methods=["GET", "DELETE"])
+def api_learning():
+    """View or reset/delete everything Serene has learned for the signed-in user."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    uid = g.user["id"]
+    if request.method == "DELETE":
+        res = reset_user_learning(uid)
+        return jsonify({"reset": True, **res})
+    return jsonify({
+        "learned": get_learned_preferences(uid),
+        "logged_exchanges": count_user_learning_logs(uid),
+        "global_guidance": list_global_response_guidance(limit=5),
+        "last_job_run": get_latest_learning_job_run(),
+    })
+
+
+@api_bp.route("/learning/toggle", methods=["PUT"])
+def api_learning_toggle():
+    """Enable or disable live learning for the signed-in user."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    data = _json_dict()
+    enabled = bool(data.get("learning_enabled", True))
+    saved = set_learning_enabled(g.user["id"], enabled)
+    return jsonify({"learned": saved})

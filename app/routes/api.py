@@ -1,0 +1,986 @@
+"""JSON & SSE API routes implementing the hybrid AI chat pipeline."""
+
+from __future__ import annotations
+
+import json
+import secrets
+
+from flask import Blueprint, Response, current_app, g, jsonify, request, session, stream_with_context
+
+from app.ai import (
+    EMOTION_ORDER,
+    analyze_text,
+    build_personal_dashboard_insights,
+    build_system_prompt,
+    call_local_llm,
+    check_local_llm,
+    generate_empathetic_reply,
+    generate_stream,
+    get_dass_questions_payload,
+    predict_chat_stage,
+    predict_dass,
+    retrieve_relevant_memories,
+    sanitize_output,
+    screen_input,
+    summarize_conversation,
+)
+from app.database import (
+    create_conversation,
+    create_conversation_memory,
+    create_journal_entry,
+    create_mood_log,
+    delete_all_analyses,
+    delete_all_conversations,
+    delete_analysis,
+    delete_conversation,
+    delete_conversation_memory,
+    delete_journal_entry,
+    delete_last_assistant_message,
+    delete_mood_log,
+    delete_self_care_log,
+    get_approved_memories,
+    get_conversation,
+    get_conversation_messages,
+    get_recent_assessments,
+    get_recent_messages,
+    get_user_analyses,
+    get_user_memory,
+    get_user_preferences,
+    list_conversation_memories,
+    list_conversations,
+    list_journal_entries,
+    list_mood_logs,
+    list_self_care_logs,
+    log_self_care_activity,
+    rename_conversation,
+    save_analysis,
+    save_assessment,
+    save_chat_message,
+    save_user_memory,
+    save_user_preferences,
+    update_conversation_memory,
+    update_journal_entry,
+    upsert_pending_conversation_summary,
+)
+
+from app.ai.safety import HELPLINE_TEXT, MEDICATION_REFUSAL_TEXT, is_crisis
+from app.security import rate_limiter, validate_llm_endpoint
+
+api_bp = Blueprint("api", __name__, url_prefix="/api")
+
+MAX_MESSAGE_LENGTH = 4000
+
+
+def _registry():
+    return current_app.extensions.get("model_registry")
+
+
+def _require_registry():
+    reg = _registry()
+    if reg is None:
+        return None, (
+            jsonify({"error": current_app.extensions.get("model_error") or "ML models are not available."}),
+            503,
+        )
+    return reg, None
+
+
+def _check_api_rate_limit(bucket: str, limit: int = 60, window_s: int = 60):
+    if not current_app.config.get("RATE_LIMIT_ENABLED", True):
+        return None
+    allowed, retry = rate_limiter.check(f"api:{bucket}:{request.remote_addr}", limit, window_s)
+    if not allowed:
+        return jsonify({"error": "Rate limit exceeded. Please slow down."}), 429, {"Retry-After": str(retry)}
+    return None
+
+
+def _owner_identity() -> tuple[int | None, str | None]:
+    """Return (user_id, guest_key) so users and guests stay strictly isolated."""
+    if g.user is not None:
+        return g.user["id"], None
+    guest_key = session.get("guest_key")
+    if not guest_key:
+        guest_key = secrets.token_urlsafe(16)
+        session["guest_key"] = guest_key
+    return None, guest_key
+
+
+def _make_title(message: str) -> str:
+    compact = " ".join(message.strip().split())
+    if len(compact) <= 44:
+        return compact or "New conversation"
+    return compact[:41].rstrip() + "..."
+
+
+def _sse_event(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
+
+
+def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int] | None]:
+    """
+    Execute steps 1–6 of the chat pipeline:
+    validate input -> safety screening -> load conversation & recent context ->
+    load user memory/prefs -> local ML prediction -> save user message & analysis.
+    """
+    raw_message = data.get("message")
+    if not isinstance(raw_message, str):
+        return None, (jsonify({"error": "Message must be a text string."}), 400)
+    message = raw_message.strip()
+    if not message:
+        return None, (jsonify({"error": "Message cannot be empty."}), 400)
+    if len(message) > MAX_MESSAGE_LENGTH:
+        return None, (jsonify({"error": f"Message is too long (max {MAX_MESSAGE_LENGTH} characters)."}), 400)
+
+    model_key = str(data.get("model", "rf"))
+    if model_key not in ("rf", "lr"):
+        model_key = "rf"
+
+    llm_endpoint = str(data.get("llm_endpoint", "")).strip()
+    llm_model = str(data.get("llm_model", "")).strip()
+    if llm_endpoint:
+        ok_url, url_err = validate_llm_endpoint(llm_endpoint)
+        if not ok_url:
+            return None, (jsonify({"error": url_err}), 400)
+
+    reg, reg_err = _require_registry()
+    if reg_err is not None:
+        return None, reg_err
+    conversation_id = data.get("conversation_id")
+    regenerate = bool(data.get("regenerate", False))
+    analysis_context = str(data.get("analysis_context", "")).strip()[:1200]
+
+    user_id, guest_key = _owner_identity()
+
+    # Load user preferences & ONLY user-approved memories
+    ai_personality = "empathetic"
+    memory_summary = ""
+    relevant_memories: list[dict] = []
+    if user_id is not None:
+        prefs = get_user_preferences(user_id)
+        ai_personality = prefs["ai_personality"]
+        if not llm_endpoint:
+            llm_endpoint = prefs["settings"].get("llm_endpoint", "")
+        if not llm_model:
+            llm_model = prefs["settings"].get("llm_model", "")
+        memory_summary = get_user_memory(user_id)["memory_summary"]
+        approved_mems = get_approved_memories(user_id)
+        relevant_memories = retrieve_relevant_memories(message, approved_mems, memory_summary)
+
+    # Validate or create conversation owned strictly by caller
+    if conversation_id is not None:
+        try:
+            conv_id_int = int(conversation_id)
+        except (TypeError, ValueError):
+            return None, (jsonify({"error": "Invalid conversation_id."}), 400)
+        conv = get_conversation(conv_id_int, user_id=user_id, guest_key=guest_key)
+        if conv is None:
+            return None, (jsonify({"error": "Conversation not found."}), 404)
+    else:
+        conv = create_conversation(
+            user_id=user_id,
+            guest_key=guest_key,
+            title=_make_title(message),
+        )
+
+    # Safety screening BEFORE calling any AI model
+    safety = screen_input(message)
+
+    # Local ML stage classification (suppressed for crisis/immediate-danger messages!)
+    if safety.is_crisis:
+        prediction = {
+            "stage": "crisis_support",
+            "confidence": None,
+            "probabilities": None,
+            "model_used": "Safety Support Guard",
+            "crisis_detected": True,
+            "suppress_numeric_score": True,
+        }
+    else:
+        prediction = predict_chat_stage(message, model_key, reg)
+
+    # Load recent conversation history from SQLite BEFORE persisting current turn
+    existing_msgs = get_conversation_messages(conv["id"])
+    if regenerate and existing_msgs and existing_msgs[-1]["role"] == "assistant":
+        delete_last_assistant_message(conv["id"])
+        existing_msgs = existing_msgs[:-1]
+    recent_history = [
+        {"role": m["role"], "content": m["content"]}
+        for m in existing_msgs[-10:]
+    ]
+
+    user_msg_record = None
+    if not regenerate:
+        user_msg_record = save_chat_message(
+            conversation_id=conv["id"],
+            user_id=user_id,
+            role="user",
+            content=message,
+        )
+        # Avoid storing raw crisis text or numerical suicide predictions in analyses
+        analysis_text = "[sensitive text not retained]" if safety.is_crisis else message
+        analysis_report = (
+            "Immediate support resources shown (numeric scoring suppressed)."
+            if safety.is_crisis
+            else (
+                f"Stage: {prediction['stage']} ({round((prediction['confidence'] or 0) * 100)}%) "
+                f"| Safety: {safety.level} via {prediction['model_used']}"
+            )
+        )
+        save_analysis(
+            user_id=user_id,
+            source_type="chat",
+            text=analysis_text,
+            emotions={"stage": prediction["stage"], "safety_level": safety.level},
+            scores={} if safety.is_crisis else (prediction["probabilities"] or {}),
+            report=analysis_report,
+            show_helpline=safety.is_crisis or safety.level == "elevated",
+        )
+
+    return {
+        "user_id": user_id,
+        "guest_key": guest_key,
+        "conversation": conv,
+        "message": message,
+        "recent_history": recent_history,
+        "safety": safety,
+        "prediction": prediction,
+        "ai_personality": ai_personality,
+        "memory_summary": memory_summary,
+        "relevant_memories": relevant_memories,
+        "llm_endpoint": llm_endpoint,
+        "llm_model": llm_model,
+        "analysis_context": analysis_context,
+        "user_message": user_msg_record,
+    }, None
+
+
+# --- Emotion & Distress Analyzer ---
+
+@api_bp.route("/analyze", methods=["POST"])
+def api_analyze():
+    """Run the dual-branch Emotion + Distress analyzer and persist the report."""
+    rl = _check_api_rate_limit("analyze")
+    if rl is not None:
+        return rl
+    reg, reg_err = _require_registry()
+    if reg_err is not None:
+        return reg_err
+
+    data = request.get_json(silent=True) or {}
+    raw_text = data.get("text")
+    if not isinstance(raw_text, str):
+        return jsonify({"error": "Text must be a string."}), 400
+    text = raw_text.strip()
+    model_key = str(data.get("model", "rf"))
+    if model_key not in ("rf", "lr"):
+        model_key = "rf"
+
+    if not text:
+        return jsonify({"error": "Please enter some text to analyze."}), 400
+    if len(text) > MAX_MESSAGE_LENGTH:
+        return jsonify({"error": f"Text is too long (max {MAX_MESSAGE_LENGTH} characters)."}), 400
+
+    report = analyze_text(text, reg, model_key=model_key)
+    user_id, _guest_key = _owner_identity()
+    save_text = bool(data.get("save_text", True))
+    should_redact = (not save_text) or report["safety"]["is_crisis"]
+
+    analysis_id = save_analysis(
+        user_id=user_id,
+        source_type="chat",
+        text="[sensitive text not retained]" if should_redact else text,
+        emotions=report["emotions"],
+        scores={
+            "kind": "analyzer",
+            "dominant_emotion": report["dominant_emotion"],
+            "intensity": report["intensity"],
+            "distress": report["distress"],
+            "stress_indicators": report["stress_indicators"],
+            "positive_indicators": report["positive_indicators"],
+            "emotion_backend": report["emotion_backend"],
+        },
+        report=report["mood_summary"],
+        show_helpline=report["safety"]["is_crisis"] or report["safety"]["level"] == "elevated",
+    )
+    report["id"] = analysis_id
+    return jsonify(report)
+
+
+@api_bp.route("/analyses/compare", methods=["GET"])
+def api_analyses_compare():
+    """Aggregate emotion analyses across days for trend comparison."""
+    if g.user is None:
+        return jsonify({"authenticated": False, "daily": [], "recent": []})
+
+    rows = get_user_analyses(g.user["id"], source_type="chat", limit=200)
+    analyzer_rows = [
+        r for r in rows
+        if isinstance(r.get("emotions"), dict) and any(k in r["emotions"] for k in EMOTION_ORDER)
+    ]
+
+    by_day: dict[str, list[dict]] = {}
+    for row in analyzer_rows:
+        day = str(row.get("created_at", ""))[:10]
+        if day:
+            by_day.setdefault(day, []).append(row)
+
+    daily = []
+    for day in sorted(by_day.keys())[-14:]:
+        entries = by_day[day]
+        n = len(entries)
+        avgs = {
+            emo: round(sum(float(e["emotions"].get(emo, 0)) for e in entries) / n, 1)
+            for emo in EMOTION_ORDER
+        }
+        dominant = max(EMOTION_ORDER, key=lambda e: avgs[e])
+        daily.append({"date": day, "count": n, "emotions": avgs, "dominant": dominant})
+
+    recent = [
+        {
+            "id": r["id"],
+            "date": str(r.get("created_at", ""))[:16],
+            "preview": (r.get("text") or "")[:90],
+            "emotions": r["emotions"],
+            "dominant": max(EMOTION_ORDER, key=lambda e: float(r["emotions"].get(e, 0))),
+            "intensity": (r.get("scores") or {}).get("intensity", {}),
+            "report": r.get("report", ""),
+        }
+        for r in analyzer_rows[:12]
+    ]
+    return jsonify({"authenticated": True, "daily": daily, "recent": recent})
+
+
+# --- Engine Status & Prompt Preview ---
+
+@api_bp.route("/engine/status")
+def api_engine_status():
+    """Check whether an allowlisted local Ollama / OpenAI-compatible server is reachable."""
+    endpoint = str(request.args.get("endpoint", "")).strip()
+    if not endpoint and g.user is not None:
+        endpoint = get_user_preferences(g.user["id"])["settings"].get("llm_endpoint", "")
+    if endpoint:
+        ok_url, url_err = validate_llm_endpoint(endpoint)
+        if not ok_url:
+            return jsonify({"available": False, "blocked": True, "error": url_err, "message": url_err}), 400
+    return jsonify(check_local_llm(endpoint))
+
+
+@api_bp.route("/system-prompt")
+def api_system_prompt():
+    """Return the active system prompt template for transparency."""
+    ai_personality = "empathetic"
+    memory_summary = ""
+    if g.user is not None:
+        ai_personality = get_user_preferences(g.user["id"])["ai_personality"]
+        memory_summary = get_user_memory(g.user["id"])["memory_summary"]
+    return jsonify({
+        "ai_personality": ai_personality,
+        "system_prompt": build_system_prompt(
+            stage="mild",
+            ai_personality=ai_personality,
+            memory_summary=memory_summary,
+        ),
+    })
+
+
+# --- Questions & Metrics ---
+
+@api_bp.route("/questions")
+def api_questions():
+    reg, reg_err = _require_registry()
+    if reg_err is not None:
+        return reg_err
+    return jsonify(get_dass_questions_payload(reg))
+
+
+@api_bp.route("/metrics")
+def api_metrics():
+    reg, reg_err = _require_registry()
+    if reg_err is not None:
+        return reg_err
+    return jsonify(reg.metrics)
+
+
+# --- Conversations ---
+
+@api_bp.route("/conversations", methods=["GET"])
+def api_list_conversations():
+    user_id, guest_key = _owner_identity()
+    return jsonify({"conversations": list_conversations(user_id=user_id, guest_key=guest_key)})
+
+
+@api_bp.route("/conversations", methods=["POST"])
+def api_create_conversation():
+    user_id, guest_key = _owner_identity()
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title", "New conversation")).strip() or "New conversation"
+    conv = create_conversation(user_id=user_id, guest_key=guest_key, title=title)
+    return jsonify({"conversation": conv}), 201
+
+
+@api_bp.route("/conversations", methods=["DELETE"])
+def api_delete_all_conversations():
+    user_id, guest_key = _owner_identity()
+    removed = delete_all_conversations(user_id=user_id, guest_key=guest_key)
+    return jsonify({"deleted": True, "count": removed})
+
+
+@api_bp.route("/conversations/<int:conversation_id>", methods=["GET"])
+def api_get_conversation(conversation_id: int):
+    user_id, guest_key = _owner_identity()
+    conv = get_conversation(conversation_id, user_id=user_id, guest_key=guest_key)
+    if conv is None:
+        return jsonify({"error": "Conversation not found."}), 404
+    return jsonify({"conversation": conv, "messages": get_conversation_messages(conversation_id)})
+
+
+@api_bp.route("/conversations/<int:conversation_id>", methods=["PATCH"])
+def api_rename_conversation(conversation_id: int):
+    user_id, guest_key = _owner_identity()
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title", "")).strip()
+    if not title:
+        return jsonify({"error": "Title cannot be empty."}), 400
+    conv = rename_conversation(conversation_id, title, user_id=user_id, guest_key=guest_key)
+    if conv is None:
+        return jsonify({"error": "Conversation not found."}), 404
+    return jsonify({"conversation": conv})
+
+
+@api_bp.route("/conversations/<int:conversation_id>", methods=["DELETE"])
+def api_delete_conversation(conversation_id: int):
+    user_id, guest_key = _owner_identity()
+    if not delete_conversation(conversation_id, user_id=user_id, guest_key=guest_key):
+        return jsonify({"error": "Conversation not found."}), 404
+    return jsonify({"deleted": True, "id": conversation_id})
+
+
+# --- Chat (Non-streaming & SSE Streaming) ---
+
+@api_bp.route("/chat/stream", methods=["POST"])
+def api_chat_stream():
+    """Stream AI responses over Server-Sent Events (SSE) using the full hybrid pipeline."""
+    data = request.get_json(silent=True) or {}
+    ctx, err = _prepare_chat_pipeline(data)
+    if err is not None:
+        return err
+
+    conv = ctx["conversation"]
+    prediction = ctx["prediction"]
+    safety = ctx["safety"]
+    delay_seconds = 0.0 if current_app.config.get("TESTING") else 0.022
+
+    def event_stream():
+        engine_used = "hybrid_builtin"
+        collected: list[str] = []
+        completed = False
+
+        yield _sse_event(
+            "meta",
+            {
+                "conversation": conv,
+                "prediction": prediction,
+                "safety": safety.to_dict(),
+                "memories_used": len(ctx["relevant_memories"]),
+                "user_message": ctx["user_message"],
+            },
+        )
+
+        try:
+            for evt_type, val in generate_stream(
+                endpoint=ctx["llm_endpoint"],
+                model_name=ctx["llm_model"],
+                history=ctx["recent_history"],
+                user_msg=ctx["message"],
+                stage=prediction["stage"],
+                confidence=prediction["confidence"],
+                safety=safety,
+                ai_personality=ctx["ai_personality"],
+                memory_summary=ctx["memory_summary"],
+                relevant_memories=ctx["relevant_memories"],
+                analysis_context=ctx["analysis_context"],
+                delay_seconds=delay_seconds,
+            ):
+                if evt_type == "engine":
+                    engine_used = val
+                    yield _sse_event("engine", {"engine": engine_used})
+                elif evt_type == "token":
+                    collected.append(val)
+                    yield _sse_event("token", {"delta": val})
+            completed = True
+        finally:
+            raw_text = "".join(collected).strip()
+            if raw_text:
+                final_text = sanitize_output(raw_text)
+                assistant_msg = save_chat_message(
+                    conversation_id=conv["id"],
+                    user_id=ctx["user_id"],
+                    role="assistant",
+                    content=final_text,
+                    predicted_stage=prediction["stage"],
+                    confidence=prediction["confidence"],
+                    probabilities=prediction["probabilities"],
+                    model_used=prediction["model_used"],
+                    crisis_detected=safety.is_crisis,
+                    llm_used=(engine_used == "ollama_local"),
+                )
+                refreshed = get_conversation(
+                    conv["id"],
+                    user_id=ctx["user_id"],
+                    guest_key=ctx["guest_key"],
+                )
+                if completed:
+                    yield _sse_event(
+                        "done",
+                        {
+                            "reply": final_text,
+                            "engine": engine_used,
+                            "llm_used": (engine_used == "ollama_local"),
+                            "safety": safety.to_dict(),
+                            "conversation": refreshed,
+                            "assistant_message": assistant_msg,
+                        },
+                    )
+
+    headers = {
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+    }
+    return Response(
+        stream_with_context(event_stream()),
+        mimetype="text/event-stream",
+        headers=headers,
+    )
+
+
+@api_bp.route("/chat", methods=["POST"])
+def api_chat():
+    """Non-streaming JSON chat endpoint sharing the same hybrid AI pipeline."""
+    data = request.get_json(silent=True) or {}
+    ctx, err = _prepare_chat_pipeline(data)
+    if err is not None:
+        return err
+
+    conv = ctx["conversation"]
+    prediction = ctx["prediction"]
+    safety = ctx["safety"]
+
+    engine_used = "safety_guard" if (safety.is_crisis or safety.is_medication_request) else "hybrid_builtin"
+    reply = None
+    if safety.is_crisis and safety.is_fictional_context:
+        reply = (
+            "*(I notice you mentioned a story or fictional context—even so, I always keep support numbers "
+            "handy just in case.)*\n\n" + HELPLINE_TEXT
+        )
+    elif safety.is_crisis:
+        reply = HELPLINE_TEXT
+    elif safety.is_medication_request:
+        reply = MEDICATION_REFUSAL_TEXT
+    elif ctx["llm_endpoint"]:
+        reply = call_local_llm(
+            ctx["llm_endpoint"],
+            ctx["llm_model"],
+            ctx["recent_history"],
+            ctx["message"],
+            prediction["stage"],
+            ai_personality=ctx["ai_personality"],
+            memory_summary=ctx["memory_summary"],
+            relevant_memories=ctx["relevant_memories"],
+            safety_level=safety.level,
+            analysis_context=ctx["analysis_context"],
+        )
+        if reply:
+            engine_used = "ollama_local"
+
+    if not reply:
+        reply = generate_empathetic_reply(
+            ctx["message"],
+            prediction["stage"],
+            prediction["confidence"],
+            safety.is_crisis,
+            ai_personality=ctx["ai_personality"],
+            memory_summary=ctx["memory_summary"],
+            relevant_memories=ctx["relevant_memories"],
+            history=ctx["recent_history"],
+            safety_level=safety.level,
+            analysis_context=ctx["analysis_context"],
+            is_medication_request=safety.is_medication_request,
+        )
+
+    reply = sanitize_output(reply)
+    assistant_msg_record = save_chat_message(
+        conversation_id=conv["id"],
+        user_id=ctx["user_id"],
+        role="assistant",
+        content=reply,
+        predicted_stage=prediction["stage"],
+        confidence=prediction["confidence"],
+        probabilities=prediction["probabilities"],
+        model_used=prediction["model_used"],
+        crisis_detected=safety.is_crisis,
+        llm_used=(engine_used == "ollama_local"),
+    )
+    refreshed_conv = get_conversation(
+        conv["id"],
+        user_id=ctx["user_id"],
+        guest_key=ctx["guest_key"],
+    )
+
+    return jsonify({
+        "reply": reply,
+        "prediction": prediction,
+        "safety": safety.to_dict(),
+        "engine": engine_used,
+        "memories_used": len(ctx["relevant_memories"]),
+        "llm_used": (engine_used == "ollama_local"),
+        "conversation": refreshed_conv,
+        "user_message": ctx["user_message"],
+        "assistant_message": assistant_msg_record,
+    })
+
+
+# --- DASS-21 & History ---
+
+@api_bp.route("/assess", methods=["POST"])
+def api_assess():
+    reg, reg_err = _require_registry()
+    if reg_err is not None:
+        return reg_err
+    data = request.get_json(silent=True) or {}
+    answers = data.get("answers", {})
+    try:
+        payload = predict_dass(answers, reg)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    user_id, _guest_key = _owner_identity()
+    save_assessment(
+        user_id=user_id,
+        answers=answers,
+        results=payload["results"],
+        show_helpline=payload["show_helpline"],
+    )
+    return jsonify(payload)
+
+
+@api_bp.route("/history")
+def api_history():
+    if g.user is None:
+        return jsonify({"messages": [], "assessments": [], "authenticated": False})
+    return jsonify({
+        "authenticated": True,
+        "messages": get_recent_messages(g.user["id"]),
+        "assessments": get_recent_assessments(g.user["id"]),
+    })
+
+
+# --- Authenticated Account Data Endpoints ---
+
+@api_bp.route("/preferences", methods=["GET", "PUT"])
+def api_preferences():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "PUT":
+        data = request.get_json(silent=True) or {}
+        settings = data.get("settings") if isinstance(data.get("settings"), dict) else None
+        if settings and settings.get("llm_endpoint"):
+            endpoint = str(settings["llm_endpoint"]).strip()
+            ok_url, url_err = validate_llm_endpoint(endpoint)
+            if not ok_url:
+                return jsonify({"error": url_err}), 400
+            settings = {**settings, "llm_endpoint": endpoint}
+        prefs = save_user_preferences(
+            g.user["id"],
+            ai_personality=data.get("ai_personality"),
+            theme=data.get("theme"),
+            settings=settings,
+        )
+        return jsonify({"preferences": prefs})
+    return jsonify({"preferences": get_user_preferences(g.user["id"])})
+
+
+@api_bp.route("/memory", methods=["GET", "PUT"])
+def api_memory():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "PUT":
+        data = request.get_json(silent=True) or {}
+        return jsonify({"memory": save_user_memory(g.user["id"], str(data.get("memory_summary", "")))})
+    return jsonify({"memory": get_user_memory(g.user["id"])})
+
+
+@api_bp.route("/analyses", methods=["GET", "DELETE"])
+def api_analyses():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "DELETE":
+        removed = delete_all_analyses(g.user["id"])
+        return jsonify({"deleted": True, "count": removed})
+    return jsonify({"analyses": get_user_analyses(g.user["id"], source_type=request.args.get("source_type"))})
+
+
+@api_bp.route("/analyses/<int:analysis_id>", methods=["DELETE"])
+def api_delete_analysis(analysis_id: int):
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if not delete_analysis(analysis_id, g.user["id"]):
+        return jsonify({"error": "Analysis record not found."}), 404
+    return jsonify({"deleted": True, "id": analysis_id})
+
+
+@api_bp.route("/mood-logs", methods=["GET", "POST"])
+def api_mood_logs():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        mood = str(data.get("mood", "")).strip()
+        if not mood:
+            return jsonify({"error": "Mood cannot be empty."}), 400
+        entry = create_mood_log(
+            user_id=g.user["id"],
+            mood=mood,
+            note=str(data.get("note", "")),
+            log_date=data.get("log_date") or None,
+        )
+        return jsonify({"mood_log": entry}), 201
+    return jsonify({"mood_logs": list_mood_logs(g.user["id"])})
+
+
+@api_bp.route("/mood-logs/<int:log_id>", methods=["DELETE"])
+def api_delete_mood_log(log_id: int):
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if not delete_mood_log(log_id, g.user["id"]):
+        return jsonify({"error": "Mood log not found."}), 404
+    return jsonify({"deleted": True, "id": log_id})
+
+
+# --- Personal Dashboard, Journal & Self-Care ---
+
+@api_bp.route("/personal-dashboard", methods=["GET"])
+def api_personal_dashboard():
+    """Return qualitative trends, mood history, journal, self-care, reports, and recent chats."""
+    user_id, guest_key = _owner_identity()
+    recent_convs = list_conversations(user_id=user_id, guest_key=guest_key, limit=6)
+
+    if g.user is None:
+        empty = build_personal_dashboard_insights(
+            mood_logs=[],
+            analyses=[],
+            journal_entries=[],
+            self_care_logs=[],
+        )
+        return jsonify({
+            "authenticated": False,
+            **empty,
+            "recent_conversations": recent_convs,
+            "recent_analyses": [],
+            "journal_entries": [],
+            "self_care_logs": [],
+        })
+
+    uid = g.user["id"]
+    mood_logs = list_mood_logs(uid, limit=40)
+    analyses = get_user_analyses(uid, limit=120)
+    journal_entries = list_journal_entries(uid, limit=12)
+    self_care_logs = list_self_care_logs(uid, limit=60)
+
+    insights = build_personal_dashboard_insights(
+        mood_logs=mood_logs,
+        analyses=analyses,
+        journal_entries=journal_entries,
+        self_care_logs=self_care_logs,
+    )
+
+    recent_analyses = [
+        {
+            "id": a["id"],
+            "source_type": a["source_type"],
+            "date": str(a.get("created_at", ""))[:16],
+            "report": a.get("report", ""),
+            "preview": (a.get("text") or "")[:90],
+            "emotions": a.get("emotions") or {},
+            "show_helpline": bool(a.get("show_helpline")),
+        }
+        for a in analyses[:8]
+    ]
+
+    return jsonify({
+        "authenticated": True,
+        "user_name": g.user["name"],
+        **insights,
+        "recent_conversations": recent_convs,
+        "recent_analyses": recent_analyses,
+        "journal_entries": journal_entries,
+        "self_care_logs": self_care_logs,
+    })
+
+
+@api_bp.route("/journal", methods=["GET", "POST"])
+def api_journal():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        content = str(data.get("content", "")).strip()
+        if not content:
+            return jsonify({"error": "Journal entry cannot be empty."}), 400
+        entry = create_journal_entry(
+            user_id=g.user["id"],
+            title=str(data.get("title", "Daily reflection")),
+            content=content,
+            mood=str(data.get("mood", "")),
+            entry_date=data.get("entry_date") or None,
+        )
+        return jsonify({"entry": entry}), 201
+    return jsonify({"entries": list_journal_entries(g.user["id"])})
+
+
+@api_bp.route("/journal/<int:entry_id>", methods=["PATCH", "DELETE"])
+def api_manage_journal(entry_id: int):
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "DELETE":
+        if not delete_journal_entry(entry_id, g.user["id"]):
+            return jsonify({"error": "Journal entry not found."}), 404
+        return jsonify({"deleted": True, "id": entry_id})
+    data = request.get_json(silent=True) or {}
+    updated = update_journal_entry(
+        entry_id,
+        g.user["id"],
+        title=str(data["title"]) if "title" in data and data["title"] is not None else None,
+        content=str(data["content"]) if "content" in data and data["content"] is not None else None,
+        mood=str(data["mood"]) if "mood" in data and data["mood"] is not None else None,
+    )
+    if updated is None:
+        return jsonify({"error": "Journal entry not found or empty content."}), 404
+    return jsonify({"entry": updated})
+
+
+@api_bp.route("/self-care", methods=["GET", "POST"])
+def api_self_care():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        activity = str(data.get("activity", "")).strip()
+        if not activity:
+            return jsonify({"error": "Activity name cannot be empty."}), 400
+        log = log_self_care_activity(
+            user_id=g.user["id"],
+            activity=activity,
+            completed_date=data.get("completed_date") or None,
+        )
+        return jsonify({"self_care_log": log}), 201
+    return jsonify({"self_care_logs": list_self_care_logs(g.user["id"])})
+
+
+@api_bp.route("/self-care/<int:log_id>", methods=["DELETE"])
+def api_delete_self_care(log_id: int):
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    if not delete_self_care_log(log_id, g.user["id"]):
+        return jsonify({"error": "Self-care log not found."}), 404
+    return jsonify({"deleted": True, "id": log_id})
+
+
+# --- Personalized AI Memory (3 tiers + mandatory review for AI summaries) ---
+
+@api_bp.route("/memories", methods=["GET", "POST"])
+def api_memories():
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    uid = g.user["id"]
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        summary = str(data.get("summary", "")).strip()
+        if not summary:
+            return jsonify({"error": "Memory summary cannot be empty."}), 400
+        raw_tags = data.get("topic_tags", [])
+        if isinstance(raw_tags, str):
+            tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+        else:
+            tags = [str(t).strip() for t in raw_tags if str(t).strip()]
+        # User-written memories are explicitly authored & approved by the user
+        mem = create_conversation_memory(
+            user_id=uid,
+            summary=summary,
+            topic_tags=tags,
+            status="approved",
+            source="user",
+        )
+        return jsonify({"memory": mem}), 201
+
+    all_mems = list_conversation_memories(uid)
+    pending = [m for m in all_mems if m["status"] == "pending_review"]
+    approved = [m for m in all_mems if m["status"] == "approved"]
+    prefs = get_user_preferences(uid)
+    pref_mem = get_user_memory(uid)
+    convs = list_conversations(user_id=uid, guest_key=None, limit=25)
+    return jsonify({
+        "pending_memories": pending,
+        "approved_memories": approved,
+        "preference_memory": pref_mem,
+        "ai_personality": prefs["ai_personality"],
+        "conversations": convs,
+    })
+
+
+@api_bp.route("/memories/summarize/<int:conversation_id>", methods=["POST"])
+def api_summarize_conversation_to_memory(conversation_id: int):
+    """Generate an AI summary for user review (NEVER auto-approved)."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    uid = g.user["id"]
+
+    conv = get_conversation(conversation_id, user_id=uid, guest_key=None)
+    if conv is None:
+        return jsonify({"error": "Conversation not found."}), 404
+
+    msgs = get_conversation_messages(conversation_id)
+    if not any(m["role"] == "user" for m in msgs):
+        return jsonify({"error": "Conversation has no user messages to summarize."}), 400
+
+    prefs = get_user_preferences(uid)
+    summary, tags = summarize_conversation(msgs, ai_personality=prefs["ai_personality"])
+    mem = upsert_pending_conversation_summary(
+        user_id=uid,
+        conversation_id=conversation_id,
+        summary=summary,
+        topic_tags=tags,
+    )
+    return jsonify({"memory": mem}), 201
+
+
+@api_bp.route("/memories/<int:memory_id>", methods=["PATCH", "DELETE"])
+def api_manage_memory(memory_id: int):
+    if g.user is None:
+        return jsonify({"error": "Authentication required."}), 401
+    uid = g.user["id"]
+
+    if request.method == "DELETE":
+        if not delete_conversation_memory(memory_id, uid):
+            return jsonify({"error": "Memory not found."}), 404
+        return jsonify({"deleted": True, "id": memory_id})
+
+    data = request.get_json(silent=True) or {}
+    summary = data.get("summary")
+    status = data.get("status")
+    raw_tags = data.get("topic_tags")
+    tags = None
+    if isinstance(raw_tags, str):
+        tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+    elif isinstance(raw_tags, list):
+        tags = [str(t).strip() for t in raw_tags if str(t).strip()]
+
+    updated = update_conversation_memory(
+        memory_id,
+        uid,
+        summary=str(summary) if summary is not None else None,
+        topic_tags=tags,
+        status=str(status) if status is not None else None,
+    )
+    if updated is None:
+        return jsonify({"error": "Memory not found or invalid update."}), 404
+    return jsonify({"memory": updated})

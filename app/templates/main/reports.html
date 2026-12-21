@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Reports · {{ app_name }}{% endblock %}
+{% block page_id %}reports{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Reports &amp; Insights</h2>
+      <p class="topbar-sub">Review past emotional wellness reflections, DASS-21 check-ins, and model benchmarks</p>
+    </div>
+    <a href="{{ url_for('main.models') }}" class="btn-ghost">View ML Benchmarks →</a>
+  </header>
+
+  <div class="scroll-body">
+    {% if not current_user %}
+      <div class="pd-guest-banner">
+        <div>
+          <strong>Sign in to view your saved reports.</strong>
+          <span class="muted-sm">Analysis reports are kept private to your account. You can still inspect the public ML Benchmarks page anytime.</span>
+        </div>
+        <div class="preset-group">
+          <a href="{{ url_for('auth.login', next='/reports') }}" class="btn-ghost">Sign in</a>
+          <a href="{{ url_for('main.analyzer') }}" class="btn-primary btn-sm">Open Analyzer</a>
+        </div>
+      </div>
+    {% endif %}
+
+    <section class="card stack-card">
+      <div class="card-header" style="margin-bottom:0">
+        <div>
+          <h3>Saved Analysis Reports</h3>
+          <p class="muted-xs">AI-generated wellness reflections — never a clinical diagnosis.</p>
+        </div>
+        <div class="preset-group">
+          <select id="repFilterSelect" class="select-input" style="width:auto" aria-label="Filter report type">
+            <option value="">All reports</option>
+            <option value="chat">Text &amp; Analyzer</option>
+            <option value="dass">DASS-21 Check-ins</option>
+          </select>
+          <a href="{{ url_for('main.analyzer') }}" class="btn-primary btn-sm">New Analysis</a>
+        </div>
+      </div>
+      <div id="repList" class="pd-list">
+        <p class="muted-sm">Loading reports…</p>
+      </div>
+    </section>
+  </div>
+{% endblock %}

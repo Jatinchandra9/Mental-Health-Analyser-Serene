@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Journal · {{ app_name }}{% endblock %}
+{% block page_id %}journal{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Journal</h2>
+      <p class="topbar-sub">A calm, private digital notebook for honest reflections</p>
+    </div>
+    <span class="chip" id="journalCountChip">0 entries</span>
+  </header>
+
+  <div class="scroll-body">
+    {% if not current_user %}
+      <div class="pd-guest-banner">
+        <div>
+          <strong>Sign in to write in your private journal.</strong>
+          <span class="muted-sm">All journal entries are isolated to your account and can be edited or deleted anytime.</span>
+        </div>
+        <div class="preset-group">
+          <a href="{{ url_for('auth.login', next='/journal') }}" class="btn-ghost">Sign in</a>
+          <a href="{{ url_for('auth.signup') }}" class="btn-primary btn-sm">Create account</a>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Writing Surface -->
+    <section class="card stack-card">
+      <div class="card-header" style="margin-bottom:0">
+        <h3 id="journalFormHeading">New Journal Entry</h3>
+        <button type="button" class="btn-ghost hidden" id="journalCancelEditBtn">Cancel edit</button>
+      </div>
+      <form id="journalPageForm" class="auth-form">
+        <div class="two-col">
+          <div class="field">
+            <label for="jnTitle">Title</label>
+            <input id="jnTitle" type="text" class="text-input" placeholder="e.g., A quiet evening pause" />
+          </div>
+          <div class="field">
+            <label for="jnMood">Mood tag (optional)</label>
+            <select id="jnMood" class="select-input">
+              <option value="">No tag</option>
+              <option value="Calm">Calm</option>
+              <option value="Happy">Happy</option>
+              <option value="Balanced">Balanced</option>
+              <option value="Stressed">Stressed</option>
+              <option value="Anxious">Anxious</option>
+              <option value="Low">Low</option>
+              <option value="Tired">Tired</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="jnContent">Reflection</label>
+          <textarea
+            id="jnContent"
+            rows="6"
+            class="text-input input-lg"
+            placeholder="Write freely without editing or judging yourself…"
+            required
+          ></textarea>
+        </div>
+        <div class="preset-group">
+          <button type="submit" id="jnSubmitBtn" class="btn-primary btn-sm" {% if not current_user %}disabled{% endif %}>Save Entry</button>
+          <button type="button" id="jnAnalyzeDraftBtn" class="btn-ghost">Reflect in Analyzer →</button>
+        </div>
+      </form>
+      <div id="jnStatus" class="muted-xs"></div>
+    </section>
+
+    <!-- Search & Journal History -->
+    <section class="card stack-card">
+      <div class="card-header" style="margin-bottom:0">
+        <h3>Journal History</h3>
+        <input
+          type="search"
+          id="jnSearchInput"
+          class="text-input"
+          style="max-width:260px"
+          placeholder="Search journal entries…"
+          aria-label="Search journal entries"
+        />
+      </div>
+      <div id="jnEntriesList" class="stack-card">
+        <p class="muted-sm">No journal entries yet.</p>
+      </div>
+    </section>
+  </div>
+{% endblock %}

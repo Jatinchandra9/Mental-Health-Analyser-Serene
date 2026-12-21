@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-user-theme="{{ user_preferences.theme if user_preferences else '' }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{% block title %}{{ app_name }} — Emotional Wellness Assistant{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/serene-logo.svg') }}" />
+  <script src="{{ url_for('static', filename='js/theme-init.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  {% block extra_css %}{% endblock %}
+</head>
+<body
+  data-page="{% block page_id %}default{% endblock %}"
+  data-authenticated="{{ 'true' if current_user else 'false' }}"
+  data-user-prefs='{{ (user_preferences | tojson) if user_preferences else "{}" }}'
+>
+  <div class="app-shell" id="appShell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Pale Sage Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <div class="sidebar-header">
+        <a href="{{ url_for('main.chat') }}" class="brand">
+          <img
+            src="{{ url_for('static', filename='images/serene-logo.svg') }}"
+            alt="{{ app_name }}"
+            class="brand-logo"
+          />
+          <span class="brand-name">{{ app_name }}</span>
+        </a>
+        <button
+          type="button"
+          class="icon-btn sidebar-collapse-btn"
+          id="sidebarCollapseBtn"
+          title="Close sidebar"
+          aria-label="Close sidebar"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" id="newChatBtn" class="btn-new-chat">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+        <span>New Chat</span>
+      </button>
+
+      <div class="sidebar-search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="search"
+          id="chatSearchInput"
+          placeholder="Search conversations..."
+          aria-label="Search conversations"
+        />
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        {% for item in nav_items %}
+          <a
+            href="{{ url_for(item.endpoint) }}"
+            class="nav-tab {% if request.endpoint == item.endpoint %}active{% endif %}"
+            {% if request.endpoint == item.endpoint %}aria-current="page"{% endif %}
+          >
+            {% if item.icon == 'chat' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            {% elif item.icon == 'dashboard' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+            {% elif item.icon == 'analyzer' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5.5 8.5v7M18.5 8.5v7M2 12v0M22 12v0"></path></svg>
+            {% elif item.icon == 'mood' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+            {% elif item.icon == 'journal' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            {% elif item.icon == 'reports' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            {% elif item.icon == 'memory' %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.3 6v2a2 2 0 0 0 2 2h3.4a2 2 0 0 0 2-2v-2c2-1.3 3.3-3.5 3.3-6a7 7 0 0 0-7-7z"></path></svg>
+            {% else %}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+            {% endif %}
+            <span>{{ item.label }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      <!-- Chat History -->
+      <div class="sidebar-section">
+        <div class="section-label">Conversations</div>
+        <div class="chat-history-list" id="chatHistoryList" aria-label="Chat history">
+          <div class="history-empty" id="historyEmpty">No saved chats yet</div>
+        </div>
+      </div>
+
+      <!-- Secondary Utility Links -->
+      <div class="sidebar-utility-links">
+        <a href="{{ url_for('main.privacy') }}" class="nav-tab {% if request.endpoint == 'main.privacy' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <span>Help &amp; Support</span>
+        </a>
+        {% if current_user %}
+          <a href="{{ url_for('auth.account') }}" class="nav-tab {% if request.endpoint == 'auth.account' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <span>Settings</span>
+          </a>
+        {% endif %}
+      </div>
+
+      <!-- Profile Menu Footer -->
+      <div class="sidebar-footer">
+        <div class="profile-menu-popover hidden" id="profilePopover" role="menu">
+          <div class="popover-header">
+            <div class="popover-name">{{ current_user.name if current_user else 'Guest' }}</div>
+            <div class="popover-email">{{ current_user.email if current_user else 'Local session' }}</div>
+          </div>
+          <div class="popover-divider"></div>
+          <button type="button" class="popover-item" id="openSettingsBtn" role="menuitem">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <span>Quick preferences</span>
+          </button>
+          <button type="button" class="popover-item" id="quickThemeToggleBtn" role="menuitem">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <span id="quickThemeLabel">Switch to dark sage</span>
+          </button>
+          <a href="{{ url_for('main.privacy') }}" class="popover-item" role="menuitem">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span>Privacy &amp; safety</span>
+          </a>
+          <div class="popover-divider"></div>
+          {% if current_user %}
+            <a href="{{ url_for('auth.account') }}" class="popover-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <span>Account settings</span>
+            </a>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit" class="popover-item danger-text" role="menuitem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                <span>Log out</span>
+              </button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}" class="popover-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+              <span>Sign in</span>
+            </a>
+            <a href="{{ url_for('auth.signup') }}" class="popover-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+              <span>Create account</span>
+            </a>
+          {% endif %}
+        </div>
+
+        <button
+          type="button"
+          class="profile-trigger"
+          id="profileMenuBtn"
+          aria-haspopup="menu"
+          aria-expanded="false"
+        >
+          <span class="avatar-circle" aria-hidden="true">
+            {{ (current_user.name[0] | upper) if current_user else 'G' }}
+          </span>
+          <span class="profile-meta">
+            <span class="profile-name">{{ current_user.name if current_user else 'Guest' }}</span>
+            <span class="profile-sub">{{ 'Account & preferences' if current_user else 'Sign in or customize' }}</span>
+          </span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="profile-chevron">
+            <polyline points="6 15 12 9 18 15"></polyline>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-panel">
+      {% block top_controls %}
+        <div class="floating-open-btn-wrap">
+          <button
+            type="button"
+            class="icon-btn sidebar-open-btn"
+            id="sidebarOpenBtn"
+            title="Open sidebar"
+            aria-label="Open sidebar"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+          </button>
+        </div>
+      {% endblock %}
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" role="status" aria-live="polite">
+            {% for category, message in messages %}
+              <div class="flash flash-{{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <!-- Quick Preferences Modal -->
+  <div class="modal-overlay hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">Preferences</h3>
+        <button type="button" class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Appearance</div>
+            <div class="muted-xs">Light Sage Mist or calm Dark Sage</div>
+          </div>
+          <div class="segmented" role="group" aria-label="Theme">
+            <button type="button" class="seg-btn" data-theme-option="light">Light</button>
+            <button type="button" class="seg-btn" data-theme-option="dark">Dark</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <label for="chatModelSelect" class="setting-title">Chat ML Classifier</label>
+          <div class="muted-xs">Model used for text-based wellness estimation</div>
+          <select id="chatModelSelect" class="select-input" aria-label="Chat ML Classifier">
+            <option value="rf">Random Forest Classifier (72.3% Acc)</option>
+            <option value="lr">Logistic Regression (69.3% Acc)</option>
+          </select>
+        </div>
+
+        <div class="setting-block">
+          <label for="llmEndpoint" class="setting-title">Optional Local LLM (Ollama / Mistral GGUF)</label>
+          <div class="muted-xs">Localhost OpenAI-compatible URL for streaming replies</div>
+          <div class="engine-test-row">
+            <input id="llmEndpoint" class="text-input" type="text" placeholder="http://localhost:11434" aria-label="Local LLM Endpoint URL" />
+            <button type="button" class="btn-ghost" id="testEngineBtn">Test</button>
+          </div>
+          <input id="llmModel" class="text-input" type="text" placeholder="Model name (e.g. llama3.2)" aria-label="Local LLM Model Name" />
+          <div id="engineStatusText" class="muted-xs"></div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <label for="toggleMlBadges" class="setting-title">Show ML reflection badges</label>
+            <div class="muted-xs">Display stage pills and probability tags below AI replies</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggleMlBadges" aria-label="Show ML analysis badges" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span class="muted-xs">Saved privately to your account or browser.</span>
+        <button type="button" class="btn-primary btn-sm" id="saveSettingsBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}404 Not Found · {{ app_name }}{% endblock %}
+{% block page_id %}error{% endblock %}
+
+{% block content %}
+  <div class="scroll-body">
+    <section class="card error-card">
+      <span class="chip">404 Error</span>
+      <h2>Page not found</h2>
+      <p class="muted-sm">The page you requested could not be found.</p>
+      <a href="{{ url_for('main.chat') }}" class="btn-primary">Back to Chat Assistant</a>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Mood Tracker · {{ app_name }}{% endblock %}
+{% block page_id %}mood{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Mood Tracker</h2>
+      <p class="topbar-sub">Check in gently each day and notice calm patterns over weeks and months</p>
+    </div>
+    <span class="chip" id="moodMonthLabel">This Month</span>
+  </header>
+
+  <div class="scroll-body">
+    {% if not current_user %}
+      <div class="pd-guest-banner">
+        <div>
+          <strong>Sign in to save your mood tracker.</strong>
+          <span class="muted-sm">Your daily mood check-ins, calendar overview, and monthly trends are stored privately per account.</span>
+        </div>
+        <div class="preset-group">
+          <a href="{{ url_for('auth.login', next='/mood') }}" class="btn-ghost">Sign in</a>
+          <a href="{{ url_for('auth.signup') }}" class="btn-primary btn-sm">Create account</a>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Daily Mood Entry -->
+    <section class="card stack-card">
+      <h3>How are you feeling today?</h3>
+      <div class="mood-pill-grid" id="mtMoodPicker">
+        <button type="button" class="mood-pick-btn selected" data-mood="Calm">Calm</button>
+        <button type="button" class="mood-pick-btn" data-mood="Happy">Happy</button>
+        <button type="button" class="mood-pick-btn" data-mood="Balanced">Balanced</button>
+        <button type="button" class="mood-pick-btn" data-mood="Stressed">Stressed</button>
+        <button type="button" class="mood-pick-btn" data-mood="Anxious">Anxious</button>
+        <button type="button" class="mood-pick-btn" data-mood="Low">Low</button>
+        <button type="button" class="mood-pick-btn" data-mood="Tired">Tired</button>
+      </div>
+      <form id="mtMoodForm" class="mood-quick-row">
+        <input id="mtMoodNote" type="text" class="text-input" placeholder="Optional note about today…" aria-label="Optional mood note" />
+        <button type="submit" class="btn-primary btn-sm" {% if not current_user %}disabled{% endif %}>Save Mood</button>
+      </form>
+      <div id="mtStatus" class="muted-xs"></div>
+    </section>
+
+    <div class="two-col">
+      <!-- Calendar Overview -->
+      <section class="card stack-card">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>Calendar Overview</h3>
+            <p class="muted-xs">Shaded in sage tones by logged mood category</p>
+          </div>
+          <div class="preset-group">
+            <button type="button" class="btn-ghost" id="calPrevBtn" aria-label="Previous month">‹</button>
+            <button type="button" class="btn-ghost" id="calNextBtn" aria-label="Next month">›</button>
+          </div>
+        </div>
+        <div id="mtCalendar" class="cal-grid"></div>
+        <div class="trend-legend">
+          <span><span class="trend-legend-dot" style="background:#789A83"></span>Positive</span>
+          <span><span class="trend-legend-dot" style="background:#B5CCBA"></span>Steady</span>
+          <span><span class="trend-legend-dot" style="background:#496B57"></span>Strained</span>
+          <span><span class="trend-legend-dot" style="background:#253D32"></span>Low</span>
+        </div>
+      </section>
+
+      <!-- Weekly & Monthly Trend Chart -->
+      <section class="card stack-card">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>Mood Trends</h3>
+            <p class="muted-xs">Frequency of check-ins by mood group</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Trend window">
+            <button type="button" class="seg-btn active" data-mood-window="7">7 days</button>
+            <button type="button" class="seg-btn" data-mood-window="30">30 days</button>
+          </div>
+        </div>
+        <div id="mtTrendChart" class="trend-chart-wrap"></div>
+      </section>
+    </div>
+
+    <!-- Mood History -->
+    <section class="card stack-card">
+      <h3>Mood History</h3>
+      <div id="mtHistoryList" class="mood-list">
+        <p class="muted-sm">No mood check-ins recorded yet.</p>
+      </div>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy &amp; Safety · {{ app_name }}{% endblock %}
+{% block page_id %}privacy{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Privacy Notice &amp; Safety Policy</h2>
+      <p class="topbar-sub">How {{ app_name }} handles sensitive emotional information and supports user safety</p>
+    </div>
+    <span class="chip">Educational Project</span>
+  </header>
+
+  <div class="scroll-body">
+    <section class="card stack-card">
+      <h3>Important Safety Notice</h3>
+      <ul class="clean-policy-list">
+        <li><strong>AI responses may be incorrect</strong> and are strictly for reflective, educational support—not medical or psychiatric advice.</li>
+        <li>Never rely on this chatbot instead of a trusted person, counselor, or qualified mental health professional.</li>
+        <li><strong>No numerical suicide predictions:</strong> When text contains self-harm or immediate-danger cues, all numerical probabilities and intensity scores are intentionally disabled.</li>
+        <li><strong>Immediate support resources</strong> (verify operational status before live deployment):
+          <ul>
+            <li><strong>India (Emergency):</strong> Call <strong>112</strong></li>
+            <li><strong>India (Tele-MANAS):</strong> Call <strong>14416</strong> or <strong>1-800-891-4416</strong> (24×7, free)</li>
+            <li><strong>US / Canada:</strong> Call or text <strong>988</strong> (or <strong>911</strong> for emergencies)</li>
+            <li><strong>UK:</strong> Call <strong>111</strong>, Samaritans <strong>116 123</strong> (or <strong>999</strong> for emergencies)</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+
+    <div class="two-col">
+      <section class="card stack-card">
+        <h3>What Data Is Stored</h3>
+        <ul class="clean-policy-list">
+          <li><strong>Account:</strong> Name, email, and salted password hash (never plaintext passwords).</li>
+          <li><strong>Conversations &amp; messages:</strong> Saved privately per account so you can revisit, rename, or delete them.</li>
+          <li><strong>Analyses &amp; mood logs:</strong> Text-based estimates, mood check-ins, journal entries, and self-care logs scoped strictly to your user ID.</li>
+          <li><strong>AI Memory:</strong> AI-generated conversation summaries start as <em>Pending Review</em> and are never treated as fact until you explicitly approve them.</li>
+          <li><strong>Minimizing sensitive text:</strong> Raw crisis text is redacted in analysis logs, and you can toggle <em>Don't save raw text</em> in the Emotion Analyzer.</li>
+        </ul>
+      </section>
+
+      <section class="card stack-card">
+        <h3>Your Privacy Controls &amp; Security</h3>
+        <ul class="clean-policy-list">
+          <li><strong>Strict separation:</strong> Every database query is scoped to your user ID—other accounts cannot view, edit, or delete your records.</li>
+          <li><strong>Protected sessions:</strong> <code>HttpOnly</code> and <code>SameSite=Lax</code> cookies, Remember Me option, and idle session expiration.</li>
+          <li><strong>Safe logging:</strong> User conversations, passwords, and session tokens are filtered from application logs.</li>
+          <li><strong>Delete anytime:</strong> Delete individual chats, individual analysis reports, all chats, all analyses, individual memories, or your entire account (cascading delete) from <a href="{{ url_for('auth.account') }}" class="inline-link">Account Settings</a>.</li>
+          <li><strong>Production deployment:</strong> Always enable HTTPS (<code>SESSION_COOKIE_SECURE=1</code>, <code>ENABLE_HSTS=1</code>), store secrets in environment variables (<code>SECRET_KEY</code>), and use PostgreSQL via <code>DATABASE_URL</code>.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+{% endblock %}

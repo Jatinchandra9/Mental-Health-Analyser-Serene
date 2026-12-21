@@ -1,0 +1,178 @@
+/* Serene — Monochromatic Sage Green Design System */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Exact Brand Palette */
+  --sage-deep: #253D32;     /* Headings, strong contrast, logo badge */
+  --sage-dark: #496B57;     /* Primary buttons, active states */
+  --sage-muted: #789A83;    /* Accents, icons, interactive highlights */
+  --sage-soft: #B5CCBA;     /* User chat bubbles, soft highlights */
+  --sage-pale: #DCE8DF;     /* Sidebar background, secondary surfaces */
+  --sage-mist: #F5F8F5;     /* Main background, calm empty canvas */
+
+  /* Semantic Surfaces & Accessible Contrast Neutrals */
+  --bg: var(--sage-mist);
+  --sidebar: var(--sage-pale);
+  --surface: #FFFFFF;
+  --surface-subtle: #EDF3EE;
+  --surface-hover: #CEE0D2;
+  --surface-active: #C3D7C7;
+  --surface-user: var(--sage-soft);
+  --composer-bg: #FFFFFF;
+  --topbar-bg: rgba(245, 248, 245, 0.88);
+  --overlay: rgba(37, 61, 50, 0.34);
+
+  /* Text */
+  --text: var(--sage-deep);
+  --text-secondary: #435A4D;
+  --muted: #566E60;
+  --text-on-dark: #F5F8F5;
+
+  /* Borders */
+  --border: #CBD9CE;
+  --border-strong: #AEC3B3;
+  --border-user: #9FB9A5;
+
+  /* Accent Aliases */
+  --accent: var(--sage-dark);
+  --accent-strong: var(--sage-deep);
+  --accent-soft: #E5EFE7;
+  --accent-border: #B5CCBA;
+
+  /* Monochromatic Shadows */
+  --shadow-xs: 0 1px 2px rgba(37, 61, 50, 0.05);
+  --shadow-sm: 0 4px 14px rgba(37, 61, 50, 0.06);
+  --shadow-md: 0 10px 28px rgba(37, 61, 50, 0.1);
+  --shadow-lg: 0 18px 42px rgba(37, 61, 50, 0.16);
+}
+
+/* Optional calm Dark Sage mode */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sage-deep: #253D32;
+  --sage-dark: #496B57;
+  --sage-muted: #789A83;
+  --sage-soft: #B5CCBA;
+  --sage-pale: #DCE8DF;
+  --sage-mist: #F5F8F5;
+
+  --bg: #151F1A;
+  --sidebar: #1B2721;
+  --surface: #1F2D26;
+  --surface-subtle: #25352D;
+  --surface-hover: #283A31;
+  --surface-active: #2F443A;
+  --surface-user: #2E4639;
+  --composer-bg: #1F2D26;
+  --topbar-bg: rgba(21, 31, 26, 0.88);
+  --overlay: rgba(10, 16, 13, 0.62);
+
+  --text: #E9F0EA;
+  --text-secondary: #C5D5C9;
+  --muted: #9CB2A3;
+  --text-on-dark: #F5F8F5;
+
+  --border: #2D4036;
+  --border-strong: #3E584B;
+  --border-user: #496B57;
+
+  --accent: #789A83;
+  --accent-strong: #B5CCBA;
+  --accent-soft: #24362D;
+  --accent-border: #3E584B;
+
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.26);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.34);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+
+:root {
+  --font-sans: "Plus Jakarta Sans", "Inter", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --sidebar-width: 268px;
+  --chat-max-width: 760px;
+  --content-max-width: 1080px;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-composer: 24px;
+  --radius-pill: 999px;
+
+  --ease: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sage-muted);
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

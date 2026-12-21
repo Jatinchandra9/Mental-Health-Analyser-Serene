@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}500 Server Error · {{ app_name }}{% endblock %}
+{% block page_id %}error{% endblock %}
+
+{% block content %}
+  <div class="scroll-body">
+    <section class="card error-card">
+      <span class="chip">500 Error</span>
+      <h2>Something went wrong</h2>
+      <p class="muted-sm">An unexpected error occurred on the server. Please try again.</p>
+      <a href="{{ url_for('main.chat') }}" class="btn-primary">Back to Chat Assistant</a>
+    </section>
+  </div>
+{% endblock %}

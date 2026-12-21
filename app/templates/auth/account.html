@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Account Settings · {{ app_name }}{% endblock %}
+{% block page_id %}account{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Account &amp; Settings</h2>
+      <p class="topbar-sub">Manage your profile, AI preferences, personal memory, mood logs, and privacy</p>
+    </div>
+    <span class="chip">
+      {% if remember_me %}Remember Me Active{% else %}Idle timeout: {{ idle_minutes }} min{% endif %}
+    </span>
+  </header>
+
+  <div class="scroll-body">
+    <!-- Data Summary -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="card-label">Conversations</div>
+        <div class="kpi-val">{{ summary.conversations }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="card-label">Messages</div>
+        <div class="kpi-val">{{ summary.messages }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="card-label">Analyses</div>
+        <div class="kpi-val">{{ summary.analyses }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="card-label">Mood Logs</div>
+        <div class="kpi-val" id="moodLogCount">{{ summary.mood_logs }}</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- Profile -->
+      <section class="card stack-card">
+        <h3>Profile</h3>
+        <p class="muted-sm">Member since {{ current_user.created_at[:10] }}.</p>
+        <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="update_profile" />
+          <div class="field">
+            <label for="profile_name">Display Name</label>
+            <input id="profile_name" name="name" type="text" class="text-input" value="{{ current_user.name }}" required />
+          </div>
+          <div class="field">
+            <label for="profile_email">Email</label>
+            <input id="profile_email" name="email" type="email" class="text-input" value="{{ current_user.email }}" required />
+          </div>
+          <button type="submit" class="btn-primary btn-sm">Save Profile</button>
+        </form>
+      </section>
+
+      <!-- Change Password -->
+      <section class="card stack-card">
+        <h3>Change Password</h3>
+        <p class="muted-sm">Verify your current password before setting a new one.</p>
+        <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="change_password" />
+          <div class="field">
+            <label for="current_password">Current Password</label>
+            <input id="current_password" name="current_password" type="password" class="text-input" required />
+          </div>
+          <div class="field">
+            <label for="new_password">New Password</label>
+            <input id="new_password" name="new_password" type="password" class="text-input" placeholder="At least 6 characters" required />
+          </div>
+          <div class="field">
+            <label for="confirm_password">Confirm New Password</label>
+            <input id="confirm_password" name="confirm_password" type="password" class="text-input" required />
+          </div>
+          <button type="submit" class="btn-ghost">Update Password</button>
+        </form>
+      </section>
+    </div>
+
+    <div class="two-col">
+      <!-- AI Preferences -->
+      <section class="card stack-card">
+        <h3>AI Preferences</h3>
+        <p class="muted-sm">Synced directly to your account in <code>user_preferences</code>.</p>
+        <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="update_preferences" />
+          <div class="field">
+            <label for="ai_personality">AI Personality</label>
+            <select id="ai_personality" name="ai_personality" class="select-input">
+              {% for p in personalities %}
+                <option value="{{ p.value }}" {% if preferences.ai_personality == p.value %}selected{% endif %}>
+                  {{ p.label }} — {{ p.description }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="pref_theme">Theme</label>
+            <select id="pref_theme" name="theme" class="select-input">
+              <option value="light" {% if preferences.theme == 'light' %}selected{% endif %}>Light (Sage Mist)</option>
+              <option value="dark" {% if preferences.theme == 'dark' %}selected{% endif %}>Dark (Deep Sage)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pref_model">Default ML Classifier</label>
+            <select id="pref_model" name="model" class="select-input">
+              <option value="rf" {% if preferences.settings.model == 'rf' %}selected{% endif %}>Random Forest Classifier</option>
+              <option value="lr" {% if preferences.settings.model == 'lr' %}selected{% endif %}>Logistic Regression</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pref_llm_endpoint">Optional Local LLM URL</label>
+            <input id="pref_llm_endpoint" name="llm_endpoint" type="text" class="text-input" value="{{ preferences.settings.llm_endpoint }}" placeholder="http://localhost:11434" />
+          </div>
+          <div class="field">
+            <label for="pref_llm_model">Optional Local LLM Model</label>
+            <input id="pref_llm_model" name="llm_model" type="text" class="text-input" value="{{ preferences.settings.llm_model }}" placeholder="model name" />
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" name="show_ml_badges" value="1" {% if preferences.settings.show_ml_badges %}checked{% endif %} />
+            <span>Show ML analysis badges below AI responses</span>
+          </label>
+          <button type="submit" class="btn-primary btn-sm">Save Preferences</button>
+        </form>
+      </section>
+
+      <!-- AI Memory Summary -->
+      <section class="card stack-card">
+        <h3>AI Memory Summary</h3>
+        <p class="muted-sm">Optional context stored in your private <code>memory</code> record (clear anytime).</p>
+        <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="update_memory" />
+          <div class="field">
+            <label for="memory_summary">What should {{ app_name }} keep in mind?</label>
+            <textarea
+              id="memory_summary"
+              name="memory_summary"
+              rows="6"
+              class="text-input"
+              placeholder="e.g., I'm preparing for final exams and prefer short grounding exercises over long explanations."
+            >{{ memory.memory_summary }}</textarea>
+          </div>
+          {% if memory.updated_at %}
+            <p class="muted-xs">Last updated: {{ memory.updated_at }}</p>
+          {% endif %}
+          <button type="submit" class="btn-primary btn-sm">Save Memory</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Mood Logs -->
+    <section class="card stack-card">
+      <h3>Daily Mood Log</h3>
+      <p class="muted-sm">Private entries stored in <code>mood_logs</code> and visible only to your account.</p>
+      <form id="moodLogForm" class="mood-form-row">
+        <select id="moodSelect" class="select-input" required>
+          <option value="Calm">Calm</option>
+          <option value="Happy">Happy</option>
+          <option value="Stressed">Stressed</option>
+          <option value="Anxious">Anxious</option>
+          <option value="Low">Low</option>
+          <option value="Tired">Tired</option>
+        </select>
+        <input id="moodNote" type="text" class="text-input" placeholder="Short note about your day (optional)" />
+        <button type="submit" class="btn-primary btn-sm">Log Mood</button>
+      </form>
+      <div id="moodLogList" class="mood-list">
+        {% if mood_logs %}
+          {% for log in mood_logs %}
+            <div class="mood-item" data-id="{{ log.id }}">
+              <div>
+                <strong>{{ log.mood }}</strong>
+                <span class="muted-xs">· {{ log.log_date }}</span>
+                {% if log.note %}
+                  <div class="muted-sm">{{ log.note }}</div>
+                {% endif %}
+              </div>
+              <button type="button" class="history-action-btn delete mood-delete-btn" data-id="{{ log.id }}" title="Delete mood log" aria-label="Delete mood log">✕</button>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="muted-sm" id="moodEmpty">No mood logs recorded yet.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Privacy Data Cleanup -->
+    <section class="card stack-card">
+      <h3>Privacy &amp; Data Controls</h3>
+      <p class="muted-sm">
+        Remove your saved conversations or analysis reports without deleting your account. See our
+        <a href="{{ url_for('main.privacy') }}" class="inline-link">Privacy &amp; Safety Notice</a> for details.
+      </p>
+      <div class="preset-group">
+        <button type="button" id="deleteAllChatsBtn" class="btn-ghost danger-text">Delete all chats</button>
+        <button type="button" id="deleteAllAnalysesBtn" class="btn-ghost danger-text">Delete all analysis reports</button>
+      </div>
+      <div id="privacyActionToast" class="muted-xs"></div>
+    </section>
+
+    <!-- Danger Zone -->
+    <section class="card stack-card danger-card">
+      <h3>Delete Account</h3>
+      <p class="muted-sm">
+        Permanently deletes your user profile and cascades deletion across all your conversations, messages, analyses, mood logs, preferences, and memory.
+      </p>
+      <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <input type="hidden" name="action" value="delete_account" />
+        <div class="field">
+          <label for="delete_password">Confirm Password</label>
+          <input id="delete_password" name="delete_password" type="password" class="text-input" placeholder="Enter your password to confirm" required />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" name="confirm_delete" value="1" required />
+          <span>I understand this action is permanent and cannot be undone.</span>
+        </label>
+        <button type="submit" class="btn-danger btn-sm">Delete Account &amp; All Data</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}

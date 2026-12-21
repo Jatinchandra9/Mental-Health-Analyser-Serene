@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}AI Memory · {{ app_name }}{% endblock %}
+{% block page_id %}memory{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Personalized AI Memory</h2>
+      <p class="topbar-sub">Review, edit, approve, or delete what {{ app_name }} can keep in mind across conversations</p>
+    </div>
+    <span class="chip">User-reviewed only</span>
+  </header>
+
+  <div class="scroll-body">
+    {% if not current_user %}
+      <div class="pd-guest-banner">
+        <div>
+          <strong>Sign in to manage personalized memory.</strong>
+          <span class="muted-sm">All memory records are private to your account. AI-generated summaries always require your approval before they are used.</span>
+        </div>
+        <div class="preset-group">
+          <a href="{{ url_for('auth.login', next='/memory') }}" class="btn-ghost">Sign in</a>
+          <a href="{{ url_for('auth.signup') }}" class="btn-primary btn-sm">Create account</a>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- 3 Memory Tiers Overview -->
+    <div class="three-col">
+      <section class="card stack-card">
+        <span class="analysis-type-pill">Tier 1</span>
+        <h3>Short-term Memory</h3>
+        <p class="muted-sm">Recent messages in your active chat (last 10 turns). Used automatically so follow-ups stay coherent.</p>
+      </section>
+      <section class="card stack-card">
+        <span class="analysis-type-pill">Tier 2</span>
+        <h3>Conversation Memory</h3>
+        <p class="muted-sm">Concise summaries of older conversations. AI summaries start as <strong>Pending Review</strong> and are only used after you approve them.</p>
+      </section>
+      <section class="card stack-card">
+        <span class="analysis-type-pill">Tier 3</span>
+        <h3>User Preference Memory</h3>
+        <p class="muted-sm">Your chosen communication style and approved personal context, editable anytime.</p>
+      </section>
+    </div>
+
+    {% if current_user %}
+      <!-- Summarize Conversation into Pending Review -->
+      <section class="card stack-card">
+        <div>
+          <h3>Summarize a Past Conversation</h3>
+          <p class="muted-sm">Creates an AI-suggested summary placed in <strong>Pending Review</strong> below — never treated as confirmed fact until you approve it.</p>
+        </div>
+        <form id="summarizeConvForm" class="mood-quick-row">
+          <select id="summarizeConvSelect" class="select-input">
+            <option value="">Loading conversations…</option>
+          </select>
+          <button type="submit" class="btn-primary btn-sm">Create Summary for Review</button>
+        </form>
+        <div id="memoryToast" class="muted-xs"></div>
+      </section>
+
+      <!-- Pending Review Queue -->
+      <section class="card stack-card">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>Pending Your Review</h3>
+            <p class="muted-sm">These AI-generated summaries are <strong>not</strong> used in prompts until you click Approve.</p>
+          </div>
+          <span class="stage-pill stage-moderate" id="pendingCountPill">0 pending</span>
+        </div>
+        <div id="pendingMemoriesList" class="memory-list"></div>
+      </section>
+
+      <!-- Approved Conversation Memories -->
+      <section class="card stack-card">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>Approved Memories (Active in AI Prompt)</h3>
+            <p class="muted-sm">Relevant items here are retrieved gently when they match a future conversation.</p>
+          </div>
+          <span class="stage-pill stage-minimum" id="approvedCountPill">0 approved</span>
+        </div>
+        <div id="approvedMemoriesList" class="memory-list"></div>
+      </section>
+
+      <!-- Add Manual Memory + User Preference Memory -->
+      <div class="two-col">
+        <section class="card stack-card">
+          <h3>Add a Memory Manually</h3>
+          <p class="muted-sm">Memories you write yourself are immediately approved and editable/deletable anytime.</p>
+          <form id="addManualMemoryForm" class="auth-form">
+            <div class="field">
+              <label for="manualMemSummary">Memory note</label>
+              <textarea id="manualMemSummary" rows="3" class="text-input" placeholder="e.g., I feel stressed around exams and prefer practical, bite-sized suggestions." required></textarea>
+            </div>
+            <div class="field">
+              <label for="manualMemTags">Topic tags (comma-separated)</label>
+              <input id="manualMemTags" type="text" class="text-input" placeholder="studies, stress" />
+            </div>
+            <button type="submit" class="btn-primary btn-sm">Save Memory</button>
+          </form>
+        </section>
+
+        <section class="card stack-card">
+          <h3>Preference Memory Summary</h3>
+          <p class="muted-sm">Active AI personality: <strong id="memPersonalityLabel">—</strong> (<a href="{{ url_for('auth.account') }}" class="inline-link">change in Account</a>).</p>
+          <form id="prefMemoryForm" class="auth-form">
+            <div class="field">
+              <label for="prefMemoryText">Overall approved personal context</label>
+              <textarea id="prefMemoryText" rows="4" class="text-input" placeholder="Optional ongoing preferences or context…"></textarea>
+            </div>
+            <button type="submit" class="btn-ghost">Update Preference Memory</button>
+          </form>
+        </section>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

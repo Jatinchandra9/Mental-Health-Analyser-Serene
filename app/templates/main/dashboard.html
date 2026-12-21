@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Model Dashboard · {{ app_name }}{% endblock %}
+{% block page_id %}models{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Model &amp; Dataset Dashboard</h2>
+      <p class="topbar-sub">Zero-leakage benchmark: DASS-21 (items 1–21) predicting unseen items 22–42 across 34,576 real people</p>
+    </div>
+    <span class="chip">Live Metrics JSON</span>
+  </header>
+
+  <div class="scroll-body" id="dashboardContent">
+    <p class="muted-sm">Loading trained model metrics…</p>
+  </div>
+{% endblock %}

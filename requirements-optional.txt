@@ -1,0 +1,11 @@
+# Optional transformer emotion backend (j-hartmann/emotion-english-distilroberta-base)
+transformers>=4.40
+torch>=2.2
+nltk>=3.8
+
+# Optional QA / linting / security / load testing tools
+pytest>=8.0
+ruff>=0.6
+bandit>=1.7
+pip-audit>=2.7
+locust>=2.25

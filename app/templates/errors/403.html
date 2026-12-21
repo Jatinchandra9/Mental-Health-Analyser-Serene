@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}403 Forbidden · {{ app_name }}{% endblock %}
+{% block page_id %}error{% endblock %}
+
+{% block content %}
+  <div class="scroll-body">
+    <section class="card error-card">
+      <span class="chip">403 Forbidden</span>
+      <h2>Request blocked for security</h2>
+      <p class="muted-sm">Your security token (CSRF) was missing or expired. Please refresh the page and try again.</p>
+      <a href="{{ url_for('main.chat') }}" class="btn-primary">Back to Chat Assistant</a>
+    </section>
+  </div>
+{% endblock %}

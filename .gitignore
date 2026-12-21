@@ -1,0 +1,37 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Local SQLite database (never commit user data)
+instance/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Large binary ML artifacts (reproducible in ~6s via: python3 train_models.py)
+models/*.joblib
+
+# Duplicate compressed dataset archive (unpacked CSV is already tracked)
+data/*.zip
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}DASS-21 Check-in · {{ app_name }}{% endblock %}
+{% block page_id %}dass{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>DASS-21 Clinical Check-in</h2>
+      <p class="topbar-sub">Predicts Depression, Anxiety &amp; Stress scores (Regression) and stages (Classification) using DASS-42 models</p>
+    </div>
+    <div class="preset-group">
+      <button type="button" class="btn-ghost" data-preset="healthy">Demo: Healthy</button>
+      <button type="button" class="btn-ghost" data-preset="moderate">Demo: Moderate</button>
+      <button type="button" class="btn-ghost" data-preset="severe">Demo: Severe</button>
+    </div>
+  </header>
+
+  <div class="scroll-body">
+    <div id="dassResultsPanel" class="results-panel hidden"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Over the past week, how much did each statement apply to you?</h3>
+          <p class="muted-sm">0 = Not at all &nbsp;|&nbsp; 1 = Sometimes &nbsp;|&nbsp; 2 = A good part of the time &nbsp;|&nbsp; 3 = Most of the time</p>
+        </div>
+        <span id="dassProgress" class="chip">0 / 21 answered</span>
+      </div>
+      <div id="dassQuestionsContainer" class="questions-grid"></div>
+      <div class="form-actions">
+        <button id="submitDassBtn" type="button" class="btn-primary">Run Random Forest &amp; Regression Prediction</button>
+        <button id="resetDassBtn" type="button" class="btn-ghost">Reset Answers</button>
+      </div>
+    </div>
+  </div>
+{% endblock %}

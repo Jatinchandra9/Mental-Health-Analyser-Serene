@@ -1,0 +1,59 @@
+"""AI and machine learning logic package for Serene."""
+
+from app.ai.analyzer import EMOTION_COLORS, EMOTION_ORDER, analyze_text
+from app.ai.inference import (
+    clean_text,
+    get_dass_questions_payload,
+    is_crisis,
+    predict_chat_stage,
+    predict_dass,
+    score_to_stage,
+    tips_for_results,
+)
+from app.ai.insights import build_personal_dashboard_insights
+from app.ai.llm_client import (
+    call_local_llm,
+    check_local_llm,
+    generate_empathetic_reply,
+    generate_stream,
+    stream_local_llm,
+)
+from app.ai.memory_engine import (
+    build_memory_recall_question,
+    retrieve_relevant_memories,
+    summarize_conversation,
+)
+from app.ai.model_loader import ModelRegistry, load_models
+from app.ai.prompts import BASE_SYSTEM_PROMPT, PERSONALITY_MODES, build_system_prompt
+from app.ai.safety import HELPLINE_TEXT, SafetyResult, sanitize_output, screen_input
+
+__all__ = [
+    "build_personal_dashboard_insights",
+    "EMOTION_COLORS",
+    "EMOTION_ORDER",
+    "analyze_text",
+    "ModelRegistry",
+    "load_models",
+    "clean_text",
+    "is_crisis",
+    "score_to_stage",
+    "tips_for_results",
+    "get_dass_questions_payload",
+    "predict_chat_stage",
+    "predict_dass",
+    "call_local_llm",
+    "check_local_llm",
+    "stream_local_llm",
+    "generate_stream",
+    "generate_empathetic_reply",
+    "summarize_conversation",
+    "retrieve_relevant_memories",
+    "build_memory_recall_question",
+    "BASE_SYSTEM_PROMPT",
+    "PERSONALITY_MODES",
+    "build_system_prompt",
+    "SafetyResult",
+    "HELPLINE_TEXT",
+    "screen_input",
+    "sanitize_output",
+]

@@ -1,0 +1,722 @@
+{
+  "datasets": {
+    "dass42": {
+      "name": "DASS-42 (OpenPsychometrics, 2017\u20132019)",
+      "raw_rows": 39775,
+      "cleaned_rows": 34576,
+      "removed_invalid": 5199,
+      "cleaning_rules": "Removed respondents failing fake-word validity check (VCL6/VCL9/VCL12) or with age outside 13\u2013100; shifted Q1A\u2013Q42A from 1\u20134 to official 0\u20133 scale.",
+      "age_mean": 23.3,
+      "age_median": 21,
+      "stage_distributions": {
+        "depression": {
+          "Normal": 7728,
+          "Mild": 3350,
+          "Moderate": 6231,
+          "Severe": 5686,
+          "Extremely Severe": 11581
+        },
+        "anxiety": {
+          "Normal": 8461,
+          "Mild": 2465,
+          "Moderate": 6259,
+          "Severe": 5353,
+          "Extremely Severe": 12038
+        },
+        "stress": {
+          "Normal": 10351,
+          "Mild": 4367,
+          "Moderate": 7608,
+          "Severe": 7444,
+          "Extremely Severe": 4806
+        }
+      },
+      "mean_scores": {
+        "depression": 20.91,
+        "anxiety": 15.88,
+        "stress": 21.02
+      }
+    },
+    "depseverity": {
+      "name": "DepSeverity (Reddit Depression Severity Dataset)",
+      "rows": 3549,
+      "label_distribution": {
+        "minimum": 2583,
+        "mild": 290,
+        "moderate": 394,
+        "severe": 282
+      },
+      "source": "The Web Conference '22 \u2014 Early Identification of Depression Severity Levels on Reddit"
+    }
+  },
+  "dass_models": {
+    "depression": {
+      "n_train": 27660,
+      "n_test": 6916,
+      "regression": {
+        "Linear Regression": {
+          "mae": 3.235,
+          "rmse": 4.178,
+          "r2": 0.8825,
+          "train_sec": 0.01
+        },
+        "Ridge Regression": {
+          "mae": 3.235,
+          "rmse": 4.178,
+          "r2": 0.8825,
+          "train_sec": 0.0
+        },
+        "Random Forest Regressor": {
+          "mae": 3.358,
+          "rmse": 4.337,
+          "r2": 0.8734,
+          "train_sec": 0.56
+        }
+      },
+      "classification": {
+        "Logistic Regression": {
+          "accuracy": 0.6609,
+          "f1_weighted": 0.6742,
+          "f1_macro": 0.6131,
+          "train_sec": 0.09
+        },
+        "Decision Tree": {
+          "accuracy": 0.6001,
+          "f1_weighted": 0.6189,
+          "f1_macro": 0.5544,
+          "train_sec": 0.09
+        },
+        "Random Forest Classifier": {
+          "accuracy": 0.6666,
+          "f1_weighted": 0.6768,
+          "f1_macro": 0.6117,
+          "train_sec": 0.24
+        }
+      },
+      "confusion_matrix_rf": [
+        [
+          1065,
+          273,
+          63,
+          7,
+          0
+        ],
+        [
+          155,
+          312,
+          207,
+          15,
+          1
+        ],
+        [
+          53,
+          273,
+          774,
+          300,
+          40
+        ],
+        [
+          1,
+          23,
+          267,
+          510,
+          195
+        ],
+        [
+          1,
+          1,
+          47,
+          384,
+          1949
+        ]
+      ],
+      "confusion_matrix_lr": [
+        [
+          1073,
+          294,
+          37,
+          4,
+          0
+        ],
+        [
+          163,
+          367,
+          142,
+          18,
+          0
+        ],
+        [
+          45,
+          364,
+          670,
+          329,
+          32
+        ],
+        [
+          0,
+          31,
+          241,
+          560,
+          164
+        ],
+        [
+          1,
+          1,
+          27,
+          452,
+          1901
+        ]
+      ],
+      "stage_order": [
+        "Normal",
+        "Mild",
+        "Moderate",
+        "Severe",
+        "Extremely Severe"
+      ],
+      "top_features": [
+        {
+          "item": "Q21A",
+          "question_num": 21,
+          "text": "I felt that life wasn't worthwhile.",
+          "importance": 0.1354
+        },
+        {
+          "item": "Q10A",
+          "question_num": 10,
+          "text": "I felt that I had nothing to look forward to.",
+          "importance": 0.1235
+        },
+        {
+          "item": "Q17A",
+          "question_num": 17,
+          "text": "I felt I wasn't worth much as a person.",
+          "importance": 0.0967
+        },
+        {
+          "item": "Q16A",
+          "question_num": 16,
+          "text": "I felt that I had lost interest in just about everything.",
+          "importance": 0.0908
+        },
+        {
+          "item": "Q13A",
+          "question_num": 13,
+          "text": "I felt sad and depressed.",
+          "importance": 0.0897
+        },
+        {
+          "item": "Q3A",
+          "question_num": 3,
+          "text": "I couldn't seem to experience any positive feeling at all.",
+          "importance": 0.0774
+        },
+        {
+          "item": "Q5A",
+          "question_num": 5,
+          "text": "I just couldn't seem to get going.",
+          "importance": 0.0745
+        },
+        {
+          "item": "Q11A",
+          "question_num": 11,
+          "text": "I found myself getting upset rather easily.",
+          "importance": 0.0306
+        },
+        {
+          "item": "Q8A",
+          "question_num": 8,
+          "text": "I found it difficult to relax.",
+          "importance": 0.0272
+        },
+        {
+          "item": "Q20A",
+          "question_num": 20,
+          "text": "I felt scared without any good reason.",
+          "importance": 0.0271
+        }
+      ]
+    },
+    "anxiety": {
+      "n_train": 27660,
+      "n_test": 6916,
+      "regression": {
+        "Linear Regression": {
+          "mae": 3.593,
+          "rmse": 4.641,
+          "r2": 0.8082,
+          "train_sec": 0.01
+        },
+        "Ridge Regression": {
+          "mae": 3.594,
+          "rmse": 4.641,
+          "r2": 0.8082,
+          "train_sec": 0.0
+        },
+        "Random Forest Regressor": {
+          "mae": 3.692,
+          "rmse": 4.767,
+          "r2": 0.7977,
+          "train_sec": 0.56
+        }
+      },
+      "classification": {
+        "Logistic Regression": {
+          "accuracy": 0.5972,
+          "f1_weighted": 0.6172,
+          "f1_macro": 0.507,
+          "train_sec": 0.07
+        },
+        "Decision Tree": {
+          "accuracy": 0.5325,
+          "f1_weighted": 0.5635,
+          "f1_macro": 0.4598,
+          "train_sec": 0.09
+        },
+        "Random Forest Classifier": {
+          "accuracy": 0.631,
+          "f1_weighted": 0.6334,
+          "f1_macro": 0.5118,
+          "train_sec": 0.23
+        }
+      },
+      "confusion_matrix_rf": [
+        [
+          1174,
+          139,
+          230,
+          20,
+          9
+        ],
+        [
+          181,
+          83,
+          172,
+          33,
+          12
+        ],
+        [
+          183,
+          149,
+          653,
+          280,
+          118
+        ],
+        [
+          28,
+          25,
+          242,
+          295,
+          242
+        ],
+        [
+          6,
+          10,
+          165,
+          308,
+          2159
+        ]
+      ],
+      "confusion_matrix_lr": [
+        [
+          1138,
+          289,
+          108,
+          32,
+          5
+        ],
+        [
+          164,
+          169,
+          97,
+          47,
+          4
+        ],
+        [
+          157,
+          352,
+          426,
+          375,
+          73
+        ],
+        [
+          13,
+          69,
+          198,
+          390,
+          162
+        ],
+        [
+          2,
+          30,
+          92,
+          517,
+          2007
+        ]
+      ],
+      "stage_order": [
+        "Normal",
+        "Mild",
+        "Moderate",
+        "Severe",
+        "Extremely Severe"
+      ],
+      "top_features": [
+        {
+          "item": "Q20A",
+          "question_num": 20,
+          "text": "I felt scared without any good reason.",
+          "importance": 0.1119
+        },
+        {
+          "item": "Q9A",
+          "question_num": 9,
+          "text": "I found myself in situations that made me so anxious I was relieved when they ended.",
+          "importance": 0.0927
+        },
+        {
+          "item": "Q12A",
+          "question_num": 12,
+          "text": "I felt that I was using a lot of nervous energy.",
+          "importance": 0.0814
+        },
+        {
+          "item": "Q7A",
+          "question_num": 7,
+          "text": "I had a feeling of shakiness (e.g., legs going to give way).",
+          "importance": 0.0785
+        },
+        {
+          "item": "Q4A",
+          "question_num": 4,
+          "text": "I experienced breathing difficulty without physical exertion.",
+          "importance": 0.0676
+        },
+        {
+          "item": "Q8A",
+          "question_num": 8,
+          "text": "I found it difficult to relax.",
+          "importance": 0.049
+        },
+        {
+          "item": "Q1A",
+          "question_num": 1,
+          "text": "I found myself getting upset by quite trivial things.",
+          "importance": 0.0448
+        },
+        {
+          "item": "Q11A",
+          "question_num": 11,
+          "text": "I found myself getting upset rather easily.",
+          "importance": 0.0417
+        },
+        {
+          "item": "Q13A",
+          "question_num": 13,
+          "text": "I felt sad and depressed.",
+          "importance": 0.0405
+        },
+        {
+          "item": "Q17A",
+          "question_num": 17,
+          "text": "I felt I wasn't worth much as a person.",
+          "importance": 0.0392
+        }
+      ]
+    },
+    "stress": {
+      "n_train": 27660,
+      "n_test": 6916,
+      "regression": {
+        "Linear Regression": {
+          "mae": 3.771,
+          "rmse": 4.809,
+          "r2": 0.8014,
+          "train_sec": 0.0
+        },
+        "Ridge Regression": {
+          "mae": 3.771,
+          "rmse": 4.809,
+          "r2": 0.8014,
+          "train_sec": 0.0
+        },
+        "Random Forest Regressor": {
+          "mae": 3.856,
+          "rmse": 4.932,
+          "r2": 0.7911,
+          "train_sec": 0.55
+        }
+      },
+      "classification": {
+        "Logistic Regression": {
+          "accuracy": 0.5911,
+          "f1_weighted": 0.5972,
+          "f1_macro": 0.5527,
+          "train_sec": 0.07
+        },
+        "Decision Tree": {
+          "accuracy": 0.5233,
+          "f1_weighted": 0.5401,
+          "f1_macro": 0.4964,
+          "train_sec": 0.09
+        },
+        "Random Forest Classifier": {
+          "accuracy": 0.597,
+          "f1_weighted": 0.6031,
+          "f1_macro": 0.5569,
+          "train_sec": 0.25
+        }
+      },
+      "confusion_matrix_rf": [
+        [
+          1841,
+          362,
+          154,
+          40,
+          1
+        ],
+        [
+          241,
+          323,
+          244,
+          82,
+          3
+        ],
+        [
+          81,
+          261,
+          507,
+          345,
+          41
+        ],
+        [
+          13,
+          68,
+          327,
+          721,
+          253
+        ],
+        [
+          0,
+          8,
+          26,
+          237,
+          737
+        ]
+      ],
+      "confusion_matrix_lr": [
+        [
+          1818,
+          438,
+          119,
+          23,
+          0
+        ],
+        [
+          217,
+          420,
+          182,
+          71,
+          3
+        ],
+        [
+          66,
+          349,
+          437,
+          332,
+          51
+        ],
+        [
+          10,
+          91,
+          304,
+          645,
+          332
+        ],
+        [
+          0,
+          8,
+          28,
+          204,
+          768
+        ]
+      ],
+      "stage_order": [
+        "Normal",
+        "Mild",
+        "Moderate",
+        "Severe",
+        "Extremely Severe"
+      ],
+      "top_features": [
+        {
+          "item": "Q8A",
+          "question_num": 8,
+          "text": "I found it difficult to relax.",
+          "importance": 0.1021
+        },
+        {
+          "item": "Q1A",
+          "question_num": 1,
+          "text": "I found myself getting upset by quite trivial things.",
+          "importance": 0.0896
+        },
+        {
+          "item": "Q11A",
+          "question_num": 11,
+          "text": "I found myself getting upset rather easily.",
+          "importance": 0.0891
+        },
+        {
+          "item": "Q12A",
+          "question_num": 12,
+          "text": "I felt that I was using a lot of nervous energy.",
+          "importance": 0.0784
+        },
+        {
+          "item": "Q6A",
+          "question_num": 6,
+          "text": "I tended to over-react to situations.",
+          "importance": 0.0631
+        },
+        {
+          "item": "Q13A",
+          "question_num": 13,
+          "text": "I felt sad and depressed.",
+          "importance": 0.0541
+        },
+        {
+          "item": "Q14A",
+          "question_num": 14,
+          "text": "I found myself getting impatient when I was delayed in any way.",
+          "importance": 0.053
+        },
+        {
+          "item": "Q5A",
+          "question_num": 5,
+          "text": "I just couldn't seem to get going.",
+          "importance": 0.0511
+        },
+        {
+          "item": "Q9A",
+          "question_num": 9,
+          "text": "I found myself in situations that made me so anxious I was relieved when they ended.",
+          "importance": 0.0472
+        },
+        {
+          "item": "Q20A",
+          "question_num": 20,
+          "text": "I felt scared without any good reason.",
+          "importance": 0.0435
+        }
+      ]
+    },
+    "tipi_demographics_benchmark": {
+      "features": [
+        "TIPI1",
+        "TIPI2",
+        "TIPI3",
+        "TIPI4",
+        "TIPI5",
+        "TIPI6",
+        "TIPI7",
+        "TIPI8",
+        "TIPI9",
+        "TIPI10",
+        "age",
+        "gender",
+        "education",
+        "urban",
+        "married"
+      ],
+      "target": "depression_full (0\u201342)",
+      "mae": 7.85,
+      "r2": 0.3724,
+      "note": "Shows how well Big-Five personality + demographics alone predict depression severity without asking symptom questions."
+    }
+  },
+  "text_models": {
+    "n_train": 2839,
+    "n_test": 710,
+    "stages": [
+      "minimum",
+      "mild",
+      "moderate",
+      "severe"
+    ],
+    "classification": {
+      "Logistic Regression": {
+        "accuracy": 0.693,
+        "f1_weighted": 0.6986,
+        "f1_macro": 0.4465,
+        "train_sec": 0.24
+      },
+      "Multinomial Naive Bayes": {
+        "accuracy": 0.7282,
+        "f1_weighted": 0.6171,
+        "f1_macro": 0.217,
+        "train_sec": 0.13
+      },
+      "Random Forest Classifier": {
+        "accuracy": 0.7225,
+        "f1_weighted": 0.7139,
+        "f1_macro": 0.4629,
+        "train_sec": 0.36
+      }
+    },
+    "confusion_matrix_lr": [
+      [
+        425,
+        27,
+        25,
+        40
+      ],
+      [
+        23,
+        11,
+        13,
+        11
+      ],
+      [
+        33,
+        5,
+        35,
+        6
+      ],
+      [
+        18,
+        7,
+        10,
+        21
+      ]
+    ],
+    "confusion_matrix_rf": [
+      [
+        453,
+        7,
+        24,
+        33
+      ],
+      [
+        24,
+        16,
+        7,
+        11
+      ],
+      [
+        40,
+        5,
+        28,
+        6
+      ],
+      [
+        27,
+        5,
+        8,
+        16
+      ]
+    ]
+  },
+  "methodology_note": "Zero-leakage design: DASS-21 items (first 21 questions) are used as input features to predict the UNSEEN second half of DASS-42 (questions 22\u201342, scaled \u00d72 to 0\u201342). This evaluates real generalization rather than memorizing an arithmetic sum.",
+  "total_training_seconds": 6.34
+}

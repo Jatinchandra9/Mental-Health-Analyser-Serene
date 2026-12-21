@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In · {{ app_name }}{% endblock %}
+{% block page_id %}auth{% endblock %}
+
+{% block content %}
+  <div class="auth-page-wrap">
+    <section class="auth-card">
+      <div class="auth-brand">
+        <img src="{{ url_for('static', filename='images/serene-logo.svg') }}" alt="{{ app_name }}" />
+        <h2>Welcome back to {{ app_name }}</h2>
+        <p class="muted-sm">Sign in to continue your calm, private reflections.</p>
+      </div>
+
+      <form method="post" action="{{ url_for('auth.login') }}" class="auth-form" data-submit-loading="Signing in…" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        {% if next_url %}
+          <input type="hidden" name="next" value="{{ next_url }}" />
+        {% endif %}
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            class="text-input input-lg"
+            value="{{ form_data.get('email', '') }}"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-field">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              class="text-input input-lg"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="password" aria-label="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input
+            type="checkbox"
+            name="remember_me"
+            value="1"
+            {% if form_data.get('remember_me') %}checked{% endif %}
+          />
+          <span>Remember me on this device</span>
+        </label>
+
+        <button type="submit" class="btn-primary full-width">Sign In</button>
+      </form>
+
+      <p class="auth-footer">
+        New to {{ app_name }}? <a href="{{ url_for('auth.signup') }}" class="inline-link">Create an account</a>
+      </p>
+    </section>
+  </div>
+{% endblock %}

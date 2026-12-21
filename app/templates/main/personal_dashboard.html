@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}My Dashboard · {{ app_name }}{% endblock %}
+{% block page_id %}personal_dashboard{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>{% if current_user %}Hi, {{ current_user.name }} — {% endif %}Personal Dashboard</h2>
+      <p class="topbar-sub">Qualitative mood patterns, reflections, self-care habits, and recent activity</p>
+    </div>
+    <span class="chip" id="pdStreakChip">Loading…</span>
+  </header>
+
+  <div class="scroll-body">
+    <div class="preset-group">
+      <a href="{{ url_for('main.chat') }}" class="btn-primary btn-sm">Open Chat</a>
+      <a href="{{ url_for('main.analyzer') }}" class="btn-ghost">Open Analyzer</a>
+      <a href="{{ url_for('main.mood') }}" class="btn-ghost">Mood Tracker</a>
+      <a href="{{ url_for('main.journal') }}" class="btn-ghost">Journal</a>
+    </div>
+    {% if not current_user %}
+      <div class="pd-guest-banner">
+        <div>
+          <strong>You're viewing as a guest.</strong>
+          <span class="muted-sm">Sign in or create an account to save daily mood check-ins, private journal entries, self-care habits, and weekly trend insights.</span>
+        </div>
+        <div class="preset-group">
+          <a href="{{ url_for('auth.login', next='/dashboard') }}" class="btn-ghost">Sign in</a>
+          <a href="{{ url_for('auth.signup') }}" class="btn-primary btn-sm">Create account</a>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Progress Over Time KPI Strip -->
+    <div class="kpi-grid" id="pdProgressStrip">
+      <div class="kpi-card">
+        <div class="card-label">Active Streak</div>
+        <div class="kpi-val" id="pdStreakVal">—</div>
+        <div class="muted-xs">Consecutive check-in days</div>
+      </div>
+      <div class="kpi-card">
+        <div class="card-label">Mood Check-ins</div>
+        <div class="kpi-val" id="pdCheckinsVal">—</div>
+        <div class="muted-xs" id="pdCheckinsDelta">This week</div>
+      </div>
+      <div class="kpi-card">
+        <div class="card-label">Self-Care Completed</div>
+        <div class="kpi-val" id="pdSelfCareVal">—</div>
+        <div class="muted-xs" id="pdSelfCareDelta">This week</div>
+      </div>
+      <div class="kpi-card">
+        <div class="card-label">Journal Entries</div>
+        <div class="kpi-val" id="pdJournalVal">—</div>
+        <div class="muted-xs" id="pdJournalDelta">This week</div>
+      </div>
+    </div>
+
+    <!-- Qualitative Trend Insights + Today's Mood Check-in -->
+    <div class="two-col">
+      <section class="card stack-card">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>Recent Patterns &amp; Trends</h3>
+            <p class="muted-xs">Observed from frequency changes—never averaged into a condition score.</p>
+          </div>
+          <span class="analysis-type-pill">Qualitative</span>
+        </div>
+        <ul id="pdTrendStatements" class="trend-statements-list">
+          <li class="muted-sm">Loading trends…</li>
+        </ul>
+        <p class="muted-xs" id="pdTrendNote"></p>
+      </section>
+
+      <section class="card stack-card">
+        <h3>Today's Mood Check-in</h3>
+        <div id="pdTodayMoodBanner" class="muted-sm">How are you feeling right now?</div>
+        <div class="mood-pill-grid" id="pdMoodPicker">
+          <button type="button" class="mood-pick-btn" data-mood="Calm">Calm</button>
+          <button type="button" class="mood-pick-btn" data-mood="Happy">Happy</button>
+          <button type="button" class="mood-pick-btn" data-mood="Balanced">Balanced</button>
+          <button type="button" class="mood-pick-btn" data-mood="Stressed">Stressed</button>
+          <button type="button" class="mood-pick-btn" data-mood="Anxious">Anxious</button>
+          <button type="button" class="mood-pick-btn" data-mood="Low">Low</button>
+          <button type="button" class="mood-pick-btn" data-mood="Tired">Tired</button>
+        </div>
+        <form id="pdQuickMoodForm" class="mood-quick-row">
+          <input id="pdMoodNote" type="text" class="text-input" placeholder="Optional short note about today…" />
+          <button type="submit" class="btn-primary btn-sm" {% if not current_user %}disabled title="Sign in to save mood check-ins"{% endif %}>Save check-in</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Weekly Emotional Trends Chart + Frequently Detected Emotions -->
+    <div class="two-col">
+      <section class="card stack-card">
+        <div>
+          <h3>Weekly Emotional Expressions</h3>
+          <p class="muted-xs">Count of entries where each emotion appeared prominently over the past 7 days.</p>
+        </div>
+        <div id="pdWeeklyChart" class="trend-chart-wrap"></div>
+      </section>
+
+      <section class="card stack-card">
+        <div>
+          <h3>Frequently Detected Emotions</h3>
+          <p class="muted-xs">Based on entry counts, not averaged mental-health percentages.</p>
+        </div>
+        <div id="pdFrequentEmotions" class="ea-bars"></div>
+      </section>
+    </div>
+
+    <!-- Mood History Timeline -->
+    <section class="card stack-card">
+      <div class="card-header" style="margin-bottom:0">
+        <div>
+          <h3>Mood History</h3>
+          <p class="muted-xs">A visual mix of your recent check-ins across positive, steady, strained, and low days.</p>
+        </div>
+      </div>
+      <div id="pdMoodHistory" class="mood-timeline-strip"></div>
+    </section>
+
+    <!-- Personal Journal + Self-care Tracking -->
+    <div class="two-col">
+      <section class="card stack-card">
+        <h3>Personal Journal</h3>
+        <form id="pdJournalForm" class="auth-form">
+          <input id="pdJournalTitle" type="text" class="text-input" placeholder="Entry title (e.g., Evening reflection)" />
+          <textarea id="pdJournalContent" rows="3" class="text-input" placeholder="Write freely—this journal is private to your account."></textarea>
+          <div class="preset-group">
+            <button type="submit" class="btn-primary btn-sm" {% if not current_user %}disabled title="Sign in to save journal entries"{% endif %}>Save entry</button>
+            <button type="button" id="pdAnalyzeJournalBtn" class="btn-ghost">Analyze in Emotion Analyzer →</button>
+          </div>
+        </form>
+        <div id="pdJournalList" class="pd-list"></div>
+      </section>
+
+      <section class="card stack-card">
+        <div>
+          <h3>Self-care Activity Tracking</h3>
+          <p class="muted-xs">Tap any habit you completed today to log it.</p>
+        </div>
+        <div class="self-care-grid" id="pdSelfCarePresets">
+          <button type="button" class="self-care-chip" data-activity="4-4-6 Breathing">4-4-6 Breathing</button>
+          <button type="button" class="self-care-chip" data-activity="10-min Walk">10-min Walk</button>
+          <button type="button" class="self-care-chip" data-activity="Hydration">Hydration</button>
+          <button type="button" class="self-care-chip" data-activity="Screen Break">Screen Break</button>
+          <button type="button" class="self-care-chip" data-activity="Journaling">Journaling</button>
+          <button type="button" class="self-care-chip" data-activity="Connected with a Friend">Connected with a Friend</button>
+          <button type="button" class="self-care-chip" data-activity="Rest / Early Sleep">Rest / Early Sleep</button>
+        </div>
+        <form id="pdCustomCareForm" class="mood-quick-row">
+          <input id="pdCustomCareInput" type="text" class="text-input" placeholder="Add a custom self-care step…" />
+          <button type="submit" class="btn-ghost" {% if not current_user %}disabled{% endif %}>Log</button>
+        </form>
+        <div id="pdSelfCareTodayList" class="pd-list"></div>
+      </section>
+    </div>
+
+    <!-- Recent Conversations + Previous Reports + Personalized Suggestions -->
+    <div class="three-col">
+      <section class="card stack-card">
+        <h3>Recent Conversations</h3>
+        <div id="pdRecentChats" class="pd-list"></div>
+      </section>
+
+      <section class="card stack-card">
+        <h3>Previous Analysis Reports</h3>
+        <div id="pdRecentAnalyses" class="pd-list"></div>
+      </section>
+
+      <section class="card stack-card">
+        <h3>Personalized Suggestions</h3>
+        <div id="pdSuggestions" class="suggestions-list"></div>
+      </section>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Emotional Wellness Analyzer · {{ app_name }}{% endblock %}
+{% block page_id %}analyzer{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <div>
+      <h2>Emotional Wellness Analyzer</h2>
+      <p class="topbar-sub">Explore emotional signals, stress cues, and gentle coping reflections in your writing</p>
+    </div>
+    <span class="analysis-type-pill">Wellness reflection</span>
+  </header>
+
+  <div class="scroll-body">
+    <!-- Input Card -->
+    <section class="card stack-card">
+      <div class="card-header" style="margin-bottom:4px">
+        <div>
+          <h3>Enter text to analyze</h3>
+          <p class="muted-sm">Paste a journal entry, reflection, or message to inspect detected emotional signals and self-care ideas.</p>
+        </div>
+        <select id="analyzerModelSelect" class="select-input analyzer-model-select" aria-label="Distress indicator model">
+          <option value="rf" selected>Distress: Random Forest</option>
+          <option value="lr">Distress: Logistic Regression</option>
+        </select>
+      </div>
+
+      <label for="analyzerInput" class="sr-only">Text to analyze</label>
+      <textarea
+        id="analyzerInput"
+        rows="4"
+        class="text-input input-lg"
+        aria-label="Text to analyze"
+        placeholder="e.g., I've been feeling sad and worried about my upcoming exams, though I still hope I can get through this week..."
+      ></textarea>
+
+      <div class="analyzer-actions">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+          <button type="button" id="runAnalyzeBtn" class="btn-primary">Analyze Emotions</button>
+          <label class="checkbox-row">
+            <input type="checkbox" id="analyzerNoSaveText" />
+            <span>Don't save raw text</span>
+          </label>
+        </div>
+        <div class="preset-group">
+          <button type="button" class="btn-ghost" data-sample="I feel sad and anxious about everything piling up, and I'm exhausted trying to keep up.">Sad &amp; anxious</button>
+          <button type="button" class="btn-ghost" data-sample="I am so frustrated and stressed about deadlines—it feels completely unfair and overwhelming.">Frustrated</button>
+          <button type="button" class="btn-ghost" data-sample="I felt calmer after my walk today and I'm grateful for my friends checking in on me. Feeling hopeful!">Hopeful</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Card (matches Emotional Analysis reference design) -->
+    <section id="analyzerResults" class="hidden stack-results">
+      <div class="card emotional-analysis-card">
+        <div class="ea-header">
+          <div>
+            <h3>Emotional Analysis</h3>
+            <p class="muted-sm" id="eaSubtitle">AI-generated wellness reflection, not medical advice or a clinical diagnosis</p>
+          </div>
+          <span class="analysis-type-pill">Wellness reflection</span>
+        </div>
+
+        <div class="ea-section-label">Detected emotional signals</div>
+        <div id="eaBarsContainer" class="ea-bars"></div>
+
+        <div class="ea-badges-row" id="eaBadgesRow"></div>
+
+        <div class="ea-divider"></div>
+
+        <div class="ea-interpretation">
+          <h4>AI-generated interpretation</h4>
+          <p id="eaInterpretationText" class="ea-interp-copy"></p>
+          <p id="eaDisclaimerText" class="muted-xs"></p>
+        </div>
+
+        <div class="ea-footer-actions">
+          <button type="button" id="discussInChatBtn" class="btn-primary btn-sm">Discuss this analysis in Chat →</button>
+          <span class="muted-xs" id="eaBackendNote"></span>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <section class="card stack-card">
+          <h3>Mood Summary &amp; Signals</h3>
+          <p id="eaMoodSummary" class="muted-sm" style="color:var(--text-secondary)"></p>
+          <div>
+            <div class="card-label" style="margin-bottom:6px">Stress indicators</div>
+            <div id="eaStressList" class="signal-chips"></div>
+          </div>
+          <div>
+            <div class="card-label" style="margin-bottom:6px">Positive indicators</div>
+            <div id="eaPositiveList" class="signal-chips"></div>
+          </div>
+        </section>
+
+        <section class="card stack-card">
+          <h3>Self-care Suggestions</h3>
+          <div id="eaSuggestionsList" class="suggestions-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Report History & Cross-Day Comparison -->
+    <section class="card stack-card">
+      <div class="card-header" style="margin-bottom:0">
+        <div>
+          <h3>Report History &amp; Daily Comparison</h3>
+          <p class="muted-sm" id="historyComparisonNote">Compare detected emotions across days.</p>
+        </div>
+        <button type="button" id="refreshHistoryBtn" class="btn-ghost">Refresh</button>
+      </div>
+
+      <div id="emotionTrendChart" class="trend-chart-wrap"></div>
+      <div id="analyzerHistoryList" class="analyzer-history-list"></div>
+    </section>
+  </div>
+{% endblock %}

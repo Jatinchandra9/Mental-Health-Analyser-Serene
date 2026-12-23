@@ -103,8 +103,8 @@ mental-health-project/
 ├── app.py                       # Entry point
 ├── config.py                    # Development / Testing / Production configs
 ├── train_models.py              # Reproducible ML training pipeline (~6s)
-├── requirements.txt             # Core Python dependencies
-└── requirements-optional.txt    # Optional Transformers/PyTorch/QA tools
+├── requirements.txt             # Full app dependencies (Flask, Argon2id, OAuth, ML, Transformers/Qwen3)
+└── requirements-optional.txt    # Optional dataset pipelines, FAISS, Gunicorn & QA tools
 ```
 
 ---
@@ -149,7 +149,7 @@ Open **http://127.0.0.1:5050** in your browser.
 2. In Serene, open **Settings / Profile → Preferences**, set the **Local LLM URL** to `http://localhost:11434`, and enter your model name.
 3. If the local LLM is offline or unreachable, Serene automatically falls back to its built-in empathetic engine.
 
-### Optional: Enable Hugging Face Emotion Transformer
+### Optional: Datasets, FAISS Vector Search & QA Tools
 ```bash
 pip install -r requirements-optional.txt
 ENABLE_HF_DOWNLOAD=1 FLASK_ENV=development python3 app.py

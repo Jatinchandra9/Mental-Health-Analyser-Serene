@@ -1,16 +1,12 @@
-# Optional transformer & Qwen3-1.7B LoRA / RAG stack (offline-capable once cached)
-transformers>=4.51
-torch>=2.2
-peft>=0.12
-accelerate>=0.33
+# Optional Dataset Pipelines, FAISS Vector Backend & Production Server
 datasets>=3.0
-sentence-transformers>=3.0
 faiss-cpu>=1.8
-nltk>=3.8
+gunicorn>=22.0
 
-# Optional QA / linting / security / load testing tools
+# Optional Presentation Export, QA & Security Auditing Tools
+python-pptx>=1.0
+Pillow>=10.0
 pytest>=8.0
 ruff>=0.6
 bandit>=1.7
 pip-audit>=2.7
-locust>=2.25

@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    password_hash TEXT NOT NULL,
+    password_hash TEXT NOT NULL DEFAULT '',
+    auth_provider TEXT NOT NULL DEFAULT 'local',
+    google_sub TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    avatar_url TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -161,9 +165,32 @@ CREATE TABLE IF NOT EXISTS learning_job_runs (
     notes TEXT NOT NULL DEFAULT '',
     ran_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS conversation_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    conversation_id INTEGER,
+    conversation_title TEXT NOT NULL DEFAULT 'Conversation',
+    conversation_date TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    emotions_json TEXT NOT NULL DEFAULT '{}',
+    estimated_intensity TEXT NOT NULL DEFAULT 'Low',
+    concerns_json TEXT NOT NULL DEFAULT '{}',
+    patterns_json TEXT NOT NULL DEFAULT '{}',
+    suggestions_json TEXT NOT NULL DEFAULT '{}',
+    risk_assessment_json TEXT NOT NULL DEFAULT '{}',
+    limitations TEXT NOT NULL DEFAULT '',
+    user_notes TEXT NOT NULL DEFAULT '',
+    retain_sensitive INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE SET NULL
+);
 """
 
 INDEXES_SQL = """
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub) WHERE google_sub IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations (user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_conversations_guest ON conversations (guest_key, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages (conversation_id, id ASC);
@@ -175,6 +202,7 @@ CREATE INDEX IF NOT EXISTS idx_self_care_user ON self_care_logs (user_id, comple
 CREATE INDEX IF NOT EXISTS idx_conv_memories_user ON conversation_memories (user_id, status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_learning_logs_user ON chat_learning_logs (user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_learning_logs_msg ON chat_learning_logs (assistant_message_id);
+CREATE INDEX IF NOT EXISTS idx_conv_reports_user ON conversation_reports (user_id, updated_at DESC, id DESC);
 """
 
 
@@ -261,6 +289,10 @@ def init_db() -> None:
     """Create all 10 tables, migrate legacy tables if present, and build indexes."""
     db = get_db()
     db.executescript(TABLES_SQL)
+    _ensure_column(db, "users", "auth_provider", "TEXT NOT NULL DEFAULT 'local'")
+    _ensure_column(db, "users", "google_sub", "TEXT")
+    _ensure_column(db, "users", "email_verified", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(db, "users", "avatar_url", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(db, "conversations", "guest_key", "TEXT")
     _ensure_column(db, "conversations", "updated_at", "TEXT")
     _ensure_column(db, "journal_entries", "mood", "TEXT NOT NULL DEFAULT ''")

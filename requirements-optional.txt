@@ -1,6 +1,11 @@
-# Optional transformer emotion backend (j-hartmann/emotion-english-distilroberta-base)
-transformers>=4.40
+# Optional transformer & Qwen3-1.7B LoRA / RAG stack (offline-capable once cached)
+transformers>=4.51
 torch>=2.2
+peft>=0.12
+accelerate>=0.33
+datasets>=3.0
+sentence-transformers>=3.0
+faiss-cpu>=1.8
 nltk>=3.8
 
 # Optional QA / linting / security / load testing tools

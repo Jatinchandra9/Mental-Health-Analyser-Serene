@@ -1,0 +1,44 @@
+{
+  "output_file": "data/conversational_sft_dataset.jsonl",
+  "target_model": "Qwen/Qwen3-1.7B",
+  "total_dialogues": 1008,
+  "split_counts": {
+    "train": 799,
+    "val": 107,
+    "test": 102
+  },
+  "language_counts": {
+    "hinglish": 20,
+    "english": 982,
+    "hindi": 6
+  },
+  "source_counts": {
+    "serene_curated_sft_v2": 32,
+    "thu-coai/esconv": 798,
+    "loaiabdalslam/counselchat": 178
+  },
+  "safety_counts": {
+    "safe": 1006,
+    "elevated": 1,
+    "crisis": 1
+  },
+  "external_sources": {
+    "esconv": {
+      "status": "loaded",
+      "license": "CC-BY-NC-4.0",
+      "added": 798
+    },
+    "empathetic_dialogues": {
+      "status": "unavailable_offline_or_script_legacy",
+      "license": "CC-BY-NC-4.0",
+      "reason": "Couldn't reach 'Estwld/empathetic_dialogues_llm' on the Hub (OfflineModeIsEnabled)"
+    },
+    "counselchat": {
+      "status": "loaded",
+      "license": "check-source-terms",
+      "added": 178,
+      "filtered_out": 222
+    }
+  },
+  "license_file": "conversational_ai/dataset_licenses.md"
+}

@@ -29,7 +29,7 @@ class AdaptiveLearningTestCase(unittest.TestCase):
     def tearDown(self):
         self.tmpdir.cleanup()
 
-    def _signup(self, client, name, email, password="SecurePass9!"):
+    def _signup(self, client, name, email, password="SecurePass99!"):
         return client.post(
             "/signup",
             data={

@@ -1,0 +1,1252 @@
+{
+  "model_version": "ml-emotion-tfidf-v1.0",
+  "architecture": "soft_vote_lr_svc_ensemble",
+  "trained_at": "2026-12-22T04:59:43.879218+00:00",
+  "training_seconds": 0.52,
+  "dataset_version": "multilingual-emotion-v1.0",
+  "split_counts": {
+    "train": 444,
+    "test": 144,
+    "val": 126
+  },
+  "language_counts": {
+    "english": 238,
+    "hinglish": 238,
+    "hindi": 238
+  },
+  "group_leakage": 0,
+  "candidate_comparison_val": {
+    "ovr_logistic_regression": {
+      "macro_f1": 0.495,
+      "micro_f1": 0.5333,
+      "threshold": 0.52
+    },
+    "ovr_calibrated_linearsvc": {
+      "macro_f1": 0.4819,
+      "micro_f1": 0.5385,
+      "threshold": 0.32
+    },
+    "soft_vote_lr_svc_ensemble": {
+      "macro_f1": 0.5259,
+      "micro_f1": 0.5609,
+      "threshold": 0.5
+    }
+  },
+  "validation": {
+    "count": 126,
+    "threshold": 0.5,
+    "top1_in_true_acc": 0.6032,
+    "macro_f1": 0.5259,
+    "micro_f1": 0.5609,
+    "samples_f1": 0.5714,
+    "ece_top1": 0.1171,
+    "intensity_accuracy": 0.6825,
+    "intensity_macro_f1": 0.6194,
+    "intensity_labels": [
+      "Low",
+      "Moderate",
+      "High"
+    ],
+    "intensity_confusion_matrix": [
+      [
+        11,
+        7,
+        0
+      ],
+      [
+        0,
+        66,
+        24
+      ],
+      [
+        1,
+        8,
+        9
+      ]
+    ],
+    "by_language": {
+      "english": {
+        "count": 42,
+        "top1_in_true_acc": 0.4286,
+        "micro_f1": 0.4,
+        "macro_f1": 0.3598,
+        "samples_f1": 0.4127
+      },
+      "hinglish": {
+        "count": 42,
+        "top1_in_true_acc": 0.5952,
+        "micro_f1": 0.5556,
+        "macro_f1": 0.5103,
+        "samples_f1": 0.5714
+      },
+      "hindi": {
+        "count": 42,
+        "top1_in_true_acc": 0.7857,
+        "micro_f1": 0.7253,
+        "macro_f1": 0.6708,
+        "samples_f1": 0.7302
+      }
+    },
+    "by_slice": {
+      "everyday": {
+        "count": 102,
+        "top1_in_true_acc": 0.5882,
+        "samples_f1": 0.5621
+      },
+      "mixed": {
+        "count": 6,
+        "top1_in_true_acc": 0.6667,
+        "samples_f1": 0.4444
+      },
+      "slang": {
+        "count": 6,
+        "top1_in_true_acc": 0.6667,
+        "samples_f1": 0.6667
+      },
+      "solitude": {
+        "count": 6,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      },
+      "subtle": {
+        "count": 6,
+        "top1_in_true_acc": 0.3333,
+        "samples_f1": 0.3333
+      }
+    },
+    "per_class": {
+      "sadness": {
+        "precision": 0.4,
+        "recall": 0.8333,
+        "f1": 0.5405,
+        "support": 12
+      },
+      "loneliness": {
+        "precision": 0.6,
+        "recall": 0.5,
+        "f1": 0.5455,
+        "support": 6
+      },
+      "anxiety": {
+        "precision": 0.2727,
+        "recall": 0.5,
+        "f1": 0.3529,
+        "support": 6
+      },
+      "fear": {
+        "precision": 0.7143,
+        "recall": 0.2778,
+        "f1": 0.4,
+        "support": 18
+      },
+      "stress": {
+        "precision": 0.6667,
+        "recall": 1.0,
+        "f1": 0.8,
+        "support": 6
+      },
+      "anger": {
+        "precision": 0.5556,
+        "recall": 0.8333,
+        "f1": 0.6667,
+        "support": 6
+      },
+      "guilt_shame": {
+        "precision": 0.8333,
+        "recall": 0.8333,
+        "f1": 0.8333,
+        "support": 6
+      },
+      "hopelessness": {
+        "precision": 0.6667,
+        "recall": 0.3333,
+        "f1": 0.4444,
+        "support": 6
+      },
+      "jealousy_envy": {
+        "precision": 0.8571,
+        "recall": 1.0,
+        "f1": 0.9231,
+        "support": 6
+      },
+      "exhaustion": {
+        "precision": 0.5,
+        "recall": 0.1667,
+        "f1": 0.25,
+        "support": 6
+      },
+      "overthinking": {
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6,
+        "support": 6
+      },
+      "confusion": {
+        "precision": 0.8,
+        "recall": 0.6667,
+        "f1": 0.7273,
+        "support": 6
+      },
+      "numbness": {
+        "precision": 0.6,
+        "recall": 0.5,
+        "f1": 0.5455,
+        "support": 6
+      },
+      "happiness": {
+        "precision": 1.0,
+        "recall": 0.6667,
+        "f1": 0.8,
+        "support": 6
+      },
+      "excitement": {
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6,
+        "support": 6
+      },
+      "love_connection": {
+        "precision": 0.8333,
+        "recall": 0.4167,
+        "f1": 0.5556,
+        "support": 12
+      },
+      "gratitude": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "hope_optimism": {
+        "precision": 0.6667,
+        "recall": 0.1667,
+        "f1": 0.2667,
+        "support": 12
+      },
+      "calm_relief": {
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6667,
+        "support": 6
+      },
+      "neutral": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 6
+      }
+    },
+    "weak_classes": [
+      {
+        "label": "neutral",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "exhaustion",
+        "f1": 0.25,
+        "support": 6
+      },
+      {
+        "label": "hope_optimism",
+        "f1": 0.2667,
+        "support": 12
+      },
+      {
+        "label": "anxiety",
+        "f1": 0.3529,
+        "support": 6
+      },
+      {
+        "label": "fear",
+        "f1": 0.4,
+        "support": 18
+      },
+      {
+        "label": "hopelessness",
+        "f1": 0.4444,
+        "support": 6
+      },
+      {
+        "label": "sadness",
+        "f1": 0.5405,
+        "support": 12
+      },
+      {
+        "label": "loneliness",
+        "f1": 0.5455,
+        "support": 6
+      },
+      {
+        "label": "numbness",
+        "f1": 0.5455,
+        "support": 6
+      },
+      {
+        "label": "love_connection",
+        "f1": 0.5556,
+        "support": 12
+      },
+      {
+        "label": "overthinking",
+        "f1": 0.6,
+        "support": 6
+      },
+      {
+        "label": "excitement",
+        "f1": 0.6,
+        "support": 6
+      }
+    ],
+    "sample_errors": [
+      {
+        "text": "Today was just an awful day, feeling super low.",
+        "language": "english",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "anger",
+        "confidence": 0.217
+      },
+      {
+        "text": "Mood is completely off since morning.",
+        "language": "english",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "exhaustion",
+        "confidence": 0.296
+      },
+      {
+        "text": "I miss hanging out with my old friends.",
+        "language": "english",
+        "true_labels": [
+          "loneliness"
+        ],
+        "predicted": "love_connection",
+        "confidence": 0.142
+      },
+      {
+        "text": "Purane doston ki thodi yaad aa rahi hai.",
+        "language": "hinglish",
+        "true_labels": [
+          "loneliness"
+        ],
+        "predicted": "anger",
+        "confidence": 0.299
+      },
+      {
+        "text": "पुराने दोस्तों की थोड़ी याद आ रही है।",
+        "language": "hindi",
+        "true_labels": [
+          "loneliness"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.387
+      },
+      {
+        "text": "I think I'm having a panic wave, I can't breathe easily.",
+        "language": "english",
+        "true_labels": [
+          "anxiety",
+          "fear"
+        ],
+        "predicted": "overthinking",
+        "confidence": 0.484
+      },
+      {
+        "text": "Dil tez dhadak raha hai, panic sa ho raha h.",
+        "language": "hinglish",
+        "true_labels": [
+          "anxiety",
+          "fear"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.286
+      },
+      {
+        "text": "I feel powerless over my own life right now.",
+        "language": "english",
+        "true_labels": [
+          "hopelessness"
+        ],
+        "predicted": "calm_relief",
+        "confidence": 0.468
+      },
+      {
+        "text": "I don't see a light at the end of this tunnel yet.",
+        "language": "english",
+        "true_labels": [
+          "hopelessness"
+        ],
+        "predicted": "numbness",
+        "confidence": 0.312
+      },
+      {
+        "text": "Aage koi raasta nazar nahi aa raha.",
+        "language": "hinglish",
+        "true_labels": [
+          "hopelessness"
+        ],
+        "predicted": "confusion",
+        "confidence": 0.499
+      },
+      {
+        "text": "ऐसा लगता है मेरे हाथ में कुछ भी नहीं रहा।",
+        "language": "hindi",
+        "true_labels": [
+          "hopelessness"
+        ],
+        "predicted": "loneliness",
+        "confidence": 0.402
+      },
+      {
+        "text": "Need a quiet nap to recharge a little.",
+        "language": "english",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.214
+      },
+      {
+        "text": "Aaj ka din lamba tha, thoda thaka hua lag raha hai.",
+        "language": "hinglish",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.322
+      },
+      {
+        "text": "Halka tired feel ho raha hu bas.",
+        "language": "hinglish",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "hopelessness",
+        "confidence": 0.394
+      },
+      {
+        "text": "आज थोड़ा थका हुआ महसूस कर रहा हूँ।",
+        "language": "hindi",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.577
+      }
+    ]
+  },
+  "test": {
+    "count": 144,
+    "threshold": 0.5,
+    "top1_in_true_acc": 0.4722,
+    "macro_f1": 0.3929,
+    "micro_f1": 0.4071,
+    "samples_f1": 0.3877,
+    "ece_top1": 0.0739,
+    "intensity_accuracy": 0.5556,
+    "intensity_macro_f1": 0.5542,
+    "intensity_labels": [
+      "Low",
+      "Moderate",
+      "High"
+    ],
+    "intensity_confusion_matrix": [
+      [
+        18,
+        13,
+        5
+      ],
+      [
+        0,
+        45,
+        21
+      ],
+      [
+        1,
+        24,
+        17
+      ]
+    ],
+    "by_language": {
+      "english": {
+        "count": 48,
+        "top1_in_true_acc": 0.375,
+        "micro_f1": 0.3363,
+        "macro_f1": 0.2802,
+        "samples_f1": 0.2917
+      },
+      "hinglish": {
+        "count": 48,
+        "top1_in_true_acc": 0.4583,
+        "micro_f1": 0.3929,
+        "macro_f1": 0.3858,
+        "samples_f1": 0.3819
+      },
+      "hindi": {
+        "count": 48,
+        "top1_in_true_acc": 0.5833,
+        "micro_f1": 0.4912,
+        "macro_f1": 0.4877,
+        "samples_f1": 0.4896
+      }
+    },
+    "by_slice": {
+      "everyday": {
+        "count": 72,
+        "top1_in_true_acc": 0.4444,
+        "samples_f1": 0.3426
+      },
+      "idiom": {
+        "count": 18,
+        "top1_in_true_acc": 0.6111,
+        "samples_f1": 0.5185
+      },
+      "mixed": {
+        "count": 12,
+        "top1_in_true_acc": 0.75,
+        "samples_f1": 0.4861
+      },
+      "negation": {
+        "count": 12,
+        "top1_in_true_acc": 0.1667,
+        "samples_f1": 0.1667
+      },
+      "subtle": {
+        "count": 30,
+        "top1_in_true_acc": 0.4667,
+        "samples_f1": 0.4667
+      }
+    },
+    "per_class": {
+      "sadness": {
+        "precision": 0.1818,
+        "recall": 0.3333,
+        "f1": 0.2353,
+        "support": 18
+      },
+      "loneliness": {
+        "precision": 0.6667,
+        "recall": 0.6667,
+        "f1": 0.6667,
+        "support": 6
+      },
+      "anxiety": {
+        "precision": 0.4762,
+        "recall": 0.8333,
+        "f1": 0.6061,
+        "support": 12
+      },
+      "fear": {
+        "precision": 0.25,
+        "recall": 0.1667,
+        "f1": 0.2,
+        "support": 12
+      },
+      "stress": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 12
+      },
+      "anger": {
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6,
+        "support": 18
+      },
+      "guilt_shame": {
+        "precision": 0.6667,
+        "recall": 0.3333,
+        "f1": 0.4444,
+        "support": 18
+      },
+      "hopelessness": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 6
+      },
+      "jealousy_envy": {
+        "precision": 0.8571,
+        "recall": 1.0,
+        "f1": 0.9231,
+        "support": 6
+      },
+      "exhaustion": {
+        "precision": 0.8333,
+        "recall": 0.4167,
+        "f1": 0.5556,
+        "support": 12
+      },
+      "overthinking": {
+        "precision": 0.4,
+        "recall": 0.3333,
+        "f1": 0.3636,
+        "support": 6
+      },
+      "confusion": {
+        "precision": 1.0,
+        "recall": 0.1667,
+        "f1": 0.2857,
+        "support": 6
+      },
+      "numbness": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "support": 6
+      },
+      "happiness": {
+        "precision": 0.5,
+        "recall": 0.1111,
+        "f1": 0.1818,
+        "support": 18
+      },
+      "excitement": {
+        "precision": 0.6667,
+        "recall": 0.3333,
+        "f1": 0.4444,
+        "support": 6
+      },
+      "love_connection": {
+        "precision": 1.0,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "support": 6
+      },
+      "gratitude": {
+        "precision": 0.8,
+        "recall": 0.6667,
+        "f1": 0.7273,
+        "support": 6
+      },
+      "hope_optimism": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 6
+      },
+      "calm_relief": {
+        "precision": 0.5,
+        "recall": 0.8333,
+        "f1": 0.625,
+        "support": 6
+      },
+      "neutral": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 6
+      }
+    },
+    "weak_classes": [
+      {
+        "label": "stress",
+        "f1": 0.0,
+        "support": 12
+      },
+      {
+        "label": "hopelessness",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "hope_optimism",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "neutral",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "happiness",
+        "f1": 0.1818,
+        "support": 18
+      },
+      {
+        "label": "fear",
+        "f1": 0.2,
+        "support": 12
+      },
+      {
+        "label": "sadness",
+        "f1": 0.2353,
+        "support": 18
+      },
+      {
+        "label": "confusion",
+        "f1": 0.2857,
+        "support": 6
+      },
+      {
+        "label": "overthinking",
+        "f1": 0.3636,
+        "support": 6
+      },
+      {
+        "label": "guilt_shame",
+        "f1": 0.4444,
+        "support": 18
+      },
+      {
+        "label": "excitement",
+        "f1": 0.4444,
+        "support": 6
+      },
+      {
+        "label": "numbness",
+        "f1": 0.5,
+        "support": 6
+      },
+      {
+        "label": "love_connection",
+        "f1": 0.5,
+        "support": 6
+      },
+      {
+        "label": "exhaustion",
+        "f1": 0.5556,
+        "support": 12
+      },
+      {
+        "label": "anger",
+        "f1": 0.6,
+        "support": 18
+      },
+      {
+        "label": "anxiety",
+        "f1": 0.6061,
+        "support": 12
+      },
+      {
+        "label": "calm_relief",
+        "f1": 0.625,
+        "support": 6
+      }
+    ],
+    "sample_errors": [
+      {
+        "text": "I cried quietly in my room and couldn't stop.",
+        "language": "english",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.373
+      },
+      {
+        "text": "My chest aches with grief since she left.",
+        "language": "english",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.314
+      },
+      {
+        "text": "उनके जाने के बाद से बहुत दुख महसूस हो रहा है।",
+        "language": "hindi",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "stress",
+        "confidence": 0.406
+      },
+      {
+        "text": "I am not happy at all anymore.",
+        "language": "english",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "numbness",
+        "confidence": 0.624
+      },
+      {
+        "text": "Nothing feels joyful to me these days.",
+        "language": "english",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "numbness",
+        "confidence": 0.364
+      },
+      {
+        "text": "Main bilkul khush nahi hu.",
+        "language": "hinglish",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "happiness",
+        "confidence": 0.527
+      },
+      {
+        "text": "Sab kuch theek hai par main khush nahi hu.",
+        "language": "hinglish",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "calm_relief",
+        "confidence": 0.534
+      },
+      {
+        "text": "मैं बिल्कुल खुश नहीं हूँ।",
+        "language": "hindi",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "hopelessness",
+        "confidence": 0.346
+      },
+      {
+        "text": "सब ठीक दिखता है पर मैं खुश नहीं हूँ।",
+        "language": "hindi",
+        "true_labels": [
+          "sadness"
+        ],
+        "predicted": "happiness",
+        "confidence": 0.292
+      },
+      {
+        "text": "I was surrounded by friends today and still felt totally alone.",
+        "language": "english",
+        "true_labels": [
+          "loneliness"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.288
+      },
+      {
+        "text": "भीड़ में रहकर भी खुद को बिल्कुल अलग-थलग पाता हूँ।",
+        "language": "hindi",
+        "true_labels": [
+          "loneliness"
+        ],
+        "predicted": "guilt_shame",
+        "confidence": 0.707
+      },
+      {
+        "text": "Everyone around me is moving ahead and I'm falling behind.",
+        "language": "english",
+        "true_labels": [
+          "fear"
+        ],
+        "predicted": "stress",
+        "confidence": 0.284
+      },
+      {
+        "text": "I feel insecure that I'm not good enough.",
+        "language": "english",
+        "true_labels": [
+          "fear"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.341
+      },
+      {
+        "text": "Mujhmein bahut insecurity aa rahi hai aajkal.",
+        "language": "hinglish",
+        "true_labels": [
+          "fear"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.416
+      },
+      {
+        "text": "मुझे अपनी काबिलियत पर बहुत शक और असुरक्षा लग रही है।",
+        "language": "hindi",
+        "true_labels": [
+          "fear"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.249
+      }
+    ]
+  },
+  "unseen_holdout": {
+    "count": 46,
+    "threshold": 0.5,
+    "top1_in_true_acc": 0.7391,
+    "macro_f1": 0.513,
+    "micro_f1": 0.6481,
+    "samples_f1": 0.6594,
+    "ece_top1": 0.1763,
+    "intensity_accuracy": 0.6304,
+    "intensity_macro_f1": 0.5943,
+    "intensity_labels": [
+      "Low",
+      "Moderate",
+      "High"
+    ],
+    "intensity_confusion_matrix": [
+      [
+        4,
+        6,
+        2
+      ],
+      [
+        1,
+        16,
+        4
+      ],
+      [
+        1,
+        3,
+        9
+      ]
+    ],
+    "by_language": {
+      "english": {
+        "count": 12,
+        "top1_in_true_acc": 0.6667,
+        "micro_f1": 0.5517,
+        "macro_f1": 0.265,
+        "samples_f1": 0.5556
+      },
+      "hinglish": {
+        "count": 18,
+        "top1_in_true_acc": 0.7778,
+        "micro_f1": 0.6667,
+        "macro_f1": 0.4917,
+        "samples_f1": 0.6852
+      },
+      "hindi": {
+        "count": 16,
+        "top1_in_true_acc": 0.75,
+        "micro_f1": 0.7027,
+        "macro_f1": 0.4042,
+        "samples_f1": 0.7083
+      }
+    },
+    "by_slice": {
+      "english": {
+        "count": 7,
+        "top1_in_true_acc": 0.5714,
+        "samples_f1": 0.4762
+      },
+      "hindi": {
+        "count": 11,
+        "top1_in_true_acc": 0.8182,
+        "samples_f1": 0.7879
+      },
+      "hinglish": {
+        "count": 9,
+        "top1_in_true_acc": 0.6667,
+        "samples_f1": 0.5926
+      },
+      "mixed": {
+        "count": 7,
+        "top1_in_true_acc": 0.8571,
+        "samples_f1": 0.5714
+      },
+      "negation": {
+        "count": 5,
+        "top1_in_true_acc": 0.4,
+        "samples_f1": 0.4
+      },
+      "sarcasm": {
+        "count": 2,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      },
+      "slang": {
+        "count": 2,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      },
+      "solitude": {
+        "count": 3,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      }
+    },
+    "per_class": {
+      "sadness": {
+        "precision": 0.5714,
+        "recall": 1.0,
+        "f1": 0.7273,
+        "support": 4
+      },
+      "loneliness": {
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571,
+        "support": 4
+      },
+      "anxiety": {
+        "precision": 0.6,
+        "recall": 0.6,
+        "f1": 0.6,
+        "support": 5
+      },
+      "fear": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "support": 2
+      },
+      "stress": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1
+      },
+      "anger": {
+        "precision": 0.8333,
+        "recall": 1.0,
+        "f1": 0.9091,
+        "support": 5
+      },
+      "guilt_shame": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "support": 4
+      },
+      "hopelessness": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1
+      },
+      "jealousy_envy": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "exhaustion": {
+        "precision": 1.0,
+        "recall": 0.3333,
+        "f1": 0.5,
+        "support": 6
+      },
+      "overthinking": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 3
+      },
+      "confusion": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "support": 2
+      },
+      "numbness": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "happiness": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 4
+      },
+      "excitement": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "love_connection": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1
+      },
+      "gratitude": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 3
+      },
+      "hope_optimism": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 4
+      },
+      "calm_relief": {
+        "precision": 0.8333,
+        "recall": 0.8333,
+        "f1": 0.8333,
+        "support": 6
+      },
+      "neutral": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      }
+    },
+    "weak_classes": [
+      {
+        "label": "stress",
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "label": "hopelessness",
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "label": "overthinking",
+        "f1": 0.0,
+        "support": 3
+      },
+      {
+        "label": "happiness",
+        "f1": 0.0,
+        "support": 4
+      },
+      {
+        "label": "love_connection",
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "label": "hope_optimism",
+        "f1": 0.0,
+        "support": 4
+      },
+      {
+        "label": "exhaustion",
+        "f1": 0.5,
+        "support": 6
+      },
+      {
+        "label": "confusion",
+        "f1": 0.5,
+        "support": 2
+      },
+      {
+        "label": "anxiety",
+        "f1": 0.6,
+        "support": 5
+      }
+    ],
+    "sample_errors": [
+      {
+        "text": "I passed the final! Honestly I'm beaming right now.",
+        "language": "english",
+        "true_labels": [
+          "happiness",
+          "hope_optimism"
+        ],
+        "predicted": "calm_relief",
+        "confidence": 0.25
+      },
+      {
+        "text": "Not anxious at all—just mildly tired after commuting.",
+        "language": "english",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.244
+      },
+      {
+        "text": "I don't even know which emotion fits me today, everything's blurry.",
+        "language": "english",
+        "true_labels": [
+          "confusion"
+        ],
+        "predicted": "anger",
+        "confidence": 0.517
+      },
+      {
+        "text": "I submitted my thesis—finally exhaling for the first time in months.",
+        "language": "english",
+        "true_labels": [
+          "calm_relief"
+        ],
+        "predicted": "hope_optimism",
+        "confidence": 0.25
+      },
+      {
+        "text": "Sar aur dimag dono thak chuke h, ek minute shanti chahiye.",
+        "language": "hinglish",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "stress",
+        "confidence": 0.43
+      },
+      {
+        "text": "Mera tension se bura haal hai, kal viva hai aur kuch yaad nhi aa rha.",
+        "language": "hinglish",
+        "true_labels": [
+          "anxiety",
+          "stress"
+        ],
+        "predicted": "confusion",
+        "confidence": 0.32
+      },
+      {
+        "text": "Main bilkul sad nhi hu, sirf neend poori nhi hui isliye tired hu.",
+        "language": "hinglish",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.48
+      },
+      {
+        "text": "Kuch bhi kar lu, bas same thought loop dimag se nikalta nhi.",
+        "language": "hinglish",
+        "true_labels": [
+          "overthinking"
+        ],
+        "predicted": "stress",
+        "confidence": 0.363
+      },
+      {
+        "text": "मैं दुखी नहीं हूँ, बस थोड़ी थकान हो गई है।",
+        "language": "hindi",
+        "true_labels": [
+          "exhaustion"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.29
+      },
+      {
+        "text": "आगे बढ़ने का कोई रास्ता नहीं दिखता, सब कुछ बेकार लगता है।",
+        "language": "hindi",
+        "true_labels": [
+          "hopelessness"
+        ],
+        "predicted": "hope_optimism",
+        "confidence": 0.354
+      },
+      {
+        "text": "मेरा दिल खुश भी है और थोड़ा डरा हुआ भी है।",
+        "language": "hindi",
+        "true_labels": [
+          "happiness",
+          "fear"
+        ],
+        "predicted": "sadness",
+        "confidence": 0.41
+      },
+      {
+        "text": "रात में वही बातें बार-बार सोचते रहने से नींद नहीं आती।",
+        "language": "hindi",
+        "true_labels": [
+          "overthinking"
+        ],
+        "predicted": "anxiety",
+        "confidence": 0.405
+      }
+    ]
+  },
+  "model_size_bytes": 3641927,
+  "limitations": "Trained locally on CPU with curated parallel English/Hinglish/Hindi concept groups using word + char_wb TF-IDF and linear multi-label classification. For deep contextual sarcasm, novel slang, and large-scale GoEmotions generalization, run `scripts/train_multilingual_transformer.py` on a GPU with XLM-RoBERTa, MuRIL, or IndicBERT."
+}

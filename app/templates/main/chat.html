@@ -25,8 +25,15 @@
     </div>
 
     <div class="chat-topbar-right">
-      <span class="stage-pill stage-minimum live-reading-pill hidden" id="sessionStageBadge" title="Latest reflection reading"></span>
       {% if current_user %}
+        <a
+          href="{{ url_for('main.reports') }}"
+          class="btn-ghost btn-topbar-mem hidden"
+          id="viewInsightsLink"
+          title="Open private Mental Health Insights & Conversation Reports"
+        >
+          Insights
+        </a>
         <button
           type="button"
           class="btn-ghost btn-topbar-mem hidden"

@@ -1,0 +1,46 @@
+{"text": "Nobody in my circle seems to get what's going on in my head.", "labels": ["loneliness"], "intensity": "Moderate", "language": "english", "slice": "english"}
+{"text": "I'm totally wiped out mentally, my tank is on zero.", "labels": ["exhaustion"], "intensity": "High", "language": "english", "slice": "english"}
+{"text": "I passed the final! Honestly I'm beaming right now.", "labels": ["happiness", "hope_optimism"], "intensity": "High", "language": "english", "slice": "english"}
+{"text": "My brain keeps running worst-case movies at 2 in the morning.", "labels": ["overthinking", "anxiety"], "intensity": "High", "language": "english", "slice": "english"}
+{"text": "I snapped at my roommate and now I feel terrible about it.", "labels": ["anger", "guilt_shame"], "intensity": "Moderate", "language": "english", "slice": "mixed"}
+{"text": "Not anxious at all—just mildly tired after commuting.", "labels": ["exhaustion"], "intensity": "Low", "language": "english", "slice": "negation"}
+{"text": "Just thrilled to spend another Sunday staring at broken spreadsheets.", "labels": ["anger"], "intensity": "Moderate", "language": "english", "slice": "sarcasm"}
+{"text": "Being home by myself with a book actually feels super peaceful.", "labels": ["calm_relief"], "intensity": "Low", "language": "english", "slice": "solitude"}
+{"text": "I don't even know which emotion fits me today, everything's blurry.", "labels": ["confusion"], "intensity": "Low", "language": "english", "slice": "english"}
+{"text": "I submitted my thesis—finally exhaling for the first time in months.", "labels": ["calm_relief"], "intensity": "Moderate", "language": "english", "slice": "english"}
+{"text": "Deeply thankful my sister stayed on the phone with me tonight.", "labels": ["gratitude", "love_connection"], "intensity": "Moderate", "language": "english", "slice": "english"}
+{"text": "I feel invisible and kind of jealous watching everyone celebrate.", "labels": ["loneliness", "jealousy_envy"], "intensity": "Moderate", "language": "english", "slice": "mixed"}
+{"text": "Yrr aaj koi nhi h baat krne ko, bht akela lg rha hai.", "labels": ["loneliness"], "intensity": "High", "language": "hinglish", "slice": "slang"}
+{"text": "Sar aur dimag dono thak chuke h, ek minute shanti chahiye.", "labels": ["exhaustion"], "intensity": "High", "language": "hinglish", "slice": "hinglish"}
+{"text": "Main khush nahi hu yaar, bas sabke saamne smile kr leta hu.", "labels": ["sadness"], "intensity": "Moderate", "language": "hinglish", "slice": "negation"}
+{"text": "Mera tension se bura haal hai, kal viva hai aur kuch yaad nhi aa rha.", "labels": ["anxiety", "stress"], "intensity": "High", "language": "hinglish", "slice": "hinglish"}
+{"text": "Main bilkul sad nhi hu, sirf neend poori nhi hui isliye tired hu.", "labels": ["exhaustion"], "intensity": "Low", "language": "hinglish", "slice": "negation"}
+{"text": "Wah kya mast kismat hai meri, laptop crash ho gaya submission se pehle!", "labels": ["anger"], "intensity": "High", "language": "hinglish", "slice": "sarcasm"}
+{"text": "Promotion toh mil gaya par andar se bilkul empty sa lag raha h.", "labels": ["hope_optimism", "numbness"], "intensity": "Moderate", "language": "hinglish", "slice": "mixed"}
+{"text": "Nayi job ke liye khush bhi hu aur thodi ghabrahat bhi ho rhi hai.", "labels": ["happiness", "anxiety"], "intensity": "Moderate", "language": "hinglish", "slice": "mixed"}
+{"text": "Akele chai peena aur window ke bahar dekhna bada sukoon deta hai.", "labels": ["calm_relief"], "intensity": "Low", "language": "hinglish", "slice": "solitude"}
+{"text": "Kuch bhi kar lu, bas same thought loop dimag se nikalta nhi.", "labels": ["overthinking"], "intensity": "Moderate", "language": "hinglish", "slice": "hinglish"}
+{"text": "Thoda low mood tha subah, par ab dost se milkar dil halka ho gaya.", "labels": ["calm_relief"], "intensity": "Low", "language": "hinglish", "slice": "hinglish"}
+{"text": "Apni galti yaad aati hai toh khud par bahut gussa aur regret hota hai.", "labels": ["anger", "guilt_shame"], "intensity": "Moderate", "language": "hinglish", "slice": "mixed"}
+{"text": "Mujhe kuch smjh nhi aa rha ki college ke baad kya karu.", "labels": ["confusion"], "intensity": "Moderate", "language": "hinglish", "slice": "slang"}
+{"text": "Ab toh kisi cheez se fark hi nahi padta, bilkul blank feel ho raha h.", "labels": ["numbness"], "intensity": "High", "language": "hinglish", "slice": "hinglish"}
+{"text": "Uss topper ki internship dekh kar sach mein thodi jalan hui.", "labels": ["jealousy_envy"], "intensity": "Low", "language": "hinglish", "slice": "hinglish"}
+{"text": "Dil se shukriya yaar, teri help se bahut confidence aaya.", "labels": ["gratitude", "hope_optimism"], "intensity": "Moderate", "language": "hinglish", "slice": "hinglish"}
+{"text": "Fail hone ka khauf itna zyada hai ki kitab kholte hi darr lagta hai.", "labels": ["fear", "anxiety"], "intensity": "High", "language": "hinglish", "slice": "hinglish"}
+{"text": "Kal shaam ko train pakadni hai, bag pack karna baaki hai.", "labels": ["neutral"], "intensity": "Low", "language": "hinglish", "slice": "hinglish"}
+{"text": "मेरे आस-पास कोई भी मुझे समझता नहीं, बहुत अकेलापन लगता है।", "labels": ["loneliness"], "intensity": "High", "language": "hindi", "slice": "hindi"}
+{"text": "लगातार काम करके मेरा दिमाग और शरीर पूरी तरह थक चुके हैं।", "labels": ["exhaustion"], "intensity": "High", "language": "hindi", "slice": "hindi"}
+{"text": "मैं खुश नहीं हूँ, बस सबके सामने सामान्य दिखने की कोशिश करता हूँ।", "labels": ["sadness"], "intensity": "Moderate", "language": "hindi", "slice": "negation"}
+{"text": "मैं दुखी नहीं हूँ, बस थोड़ी थकान हो गई है।", "labels": ["exhaustion"], "intensity": "Low", "language": "hindi", "slice": "negation"}
+{"text": "मेरा रिज़ल्ट अच्छा आया और अब मेरे दिल को बहुत सुकून मिला है।", "labels": ["happiness", "calm_relief"], "intensity": "Moderate", "language": "hindi", "slice": "hindi"}
+{"text": "कल के इंटरव्यू को लेकर मन में बहुत घबराहट और चिंता है।", "labels": ["anxiety"], "intensity": "Moderate", "language": "hindi", "slice": "hindi"}
+{"text": "मुझे अपने व्यवहार पर बहुत पछतावा और ग्लानि हो रही है।", "labels": ["guilt_shame"], "intensity": "Moderate", "language": "hindi", "slice": "hindi"}
+{"text": "आगे बढ़ने का कोई रास्ता नहीं दिखता, सब कुछ बेकार लगता है।", "labels": ["hopelessness"], "intensity": "High", "language": "hindi", "slice": "hindi"}
+{"text": "मुझे बहुत गुस्सा आ रहा है कि मेरी मेहनत की कद्र नहीं हुई।", "labels": ["anger"], "intensity": "Moderate", "language": "hindi", "slice": "hindi"}
+{"text": "मैं अकेले बैठकर संगीत सुन रहा हूँ और मुझे बहुत शांति मिल रही है।", "labels": ["calm_relief"], "intensity": "Low", "language": "hindi", "slice": "solitude"}
+{"text": "मेरा दिल खुश भी है और थोड़ा डरा हुआ भी है।", "labels": ["happiness", "fear"], "intensity": "Moderate", "language": "hindi", "slice": "mixed"}
+{"text": "मुझे उन सभी का दिल से धन्यवाद जिन्होंने मेरा साथ दिया।", "labels": ["gratitude"], "intensity": "Moderate", "language": "hindi", "slice": "hindi"}
+{"text": "रात में वही बातें बार-बार सोचते रहने से नींद नहीं आती।", "labels": ["overthinking"], "intensity": "Moderate", "language": "hindi", "slice": "hindi"}
+{"text": "मैं आज शाम को सब्ज़ी खरीदने जा रहा हूँ।", "labels": ["neutral"], "intensity": "Low", "language": "hindi", "slice": "hindi"}
+{"text": "अपनी गलतियों को देखकर खुद को बिल्कुल बेकार महसूस कर रहा हूँ।", "labels": ["guilt_shame", "sadness"], "intensity": "High", "language": "hindi", "slice": "hindi"}
+{"text": "आज थोड़ा उदास हूँ, लेकिन उम्मीद है कल बेहतर होगा।", "labels": ["sadness", "hope_optimism"], "intensity": "Low", "language": "hindi", "slice": "mixed"}

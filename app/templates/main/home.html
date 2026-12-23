@@ -9,8 +9,8 @@
 </head>
 <body>
 
-  <div class="wrap">
-    <header class="nav" aria-label="Main">
+  <header class="site-header" aria-label="Main">
+    <div class="nav-wrap nav">
       <a class="brand" href="{{ url_for('main.home') }}" aria-label="{{ app_name }} home">
         <img
           src="{{ url_for('static', filename='images/serene-logo.svg') }}"
@@ -24,13 +24,15 @@
         <a href="#how-it-works">How it works</a>
         <a href="{{ url_for('main.privacy') }}">Safety</a>
       </nav>
-      {% if current_user %}
-        <a class="pill pill-dark" href="{{ url_for('main.chat') }}">Open Chat</a>
-      {% else %}
-        <a class="pill pill-dark" href="{{ url_for('auth.login', next='/chat') }}">Sign in</a>
-      {% endif %}
-    </header>
-  </div>
+      <div class="nav-cta">
+        {% if current_user %}
+          <a class="pill pill-dark" href="{{ url_for('main.chat') }}">Open Chat</a>
+        {% else %}
+          <a class="pill pill-dark" href="{{ url_for('auth.login', next='/chat') }}">Sign in</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
@@ -95,6 +97,11 @@
 
         <div class="steps">
           <article class="step step-1">
+            <img
+              src="{{ url_for('static', filename='images/step-reflect.jpg') }}"
+              alt=""
+              class="step-bg"
+            />
             <div class="chip">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Z"/><path d="M13.5 6.5l4 4"/></svg>
             </div>
@@ -103,6 +110,11 @@
           </article>
 
           <article class="step step-2">
+            <img
+              src="{{ url_for('static', filename='images/step-understand.jpg') }}"
+              alt=""
+              class="step-bg"
+            />
             <div class="chip">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
             </div>
@@ -111,6 +123,11 @@
           </article>
 
           <article class="step step-3">
+            <img
+              src="{{ url_for('static', filename='images/step-talk.jpg') }}"
+              alt=""
+              class="step-bg"
+            />
             <div class="chip">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/></svg>
             </div>
@@ -141,9 +158,9 @@
           </div>
           <div class="cta-media" aria-hidden="true">
             <img
-              src="{{ url_for('static', filename='images/serene-logo.svg') }}"
+              src="{{ url_for('static', filename='images/cta-horizon.jpg') }}"
               alt=""
-              class="cta-logo-watermark"
+              class="cta-bg"
             />
           </div>
         </div>
@@ -151,41 +168,61 @@
     </section>
   </main>
 
-  <footer>
-    <div class="wrap footer-inner">
-      <div class="footer-brand">
-        <img
-          src="{{ url_for('static', filename='images/serene-logo.svg') }}"
-          alt=""
-          class="brand-logo"
-        />
-        <span>{{ app_name }}</span>
+  <footer class="site-footer">
+    <div class="footer-wrap footer-grid">
+      <div class="footer-brand-col">
+        <div class="footer-brand">
+          <img
+            src="{{ url_for('static', filename='images/serene-logo.svg') }}"
+            alt=""
+            class="brand-logo"
+          />
+          <span>{{ app_name }}</span>
+        </div>
+        <p class="footer-desc">
+          A quiet, AI-powered space to understand your mental well-being through gentle check-ins and supportive conversations.
+        </p>
       </div>
 
-      <div class="footer-cols">
-        <div class="footer-col">
-          <h4>Features</h4>
-          <ul>
-            <li><a href="{{ url_for('auth.login', next='/chat') }}">AI Chat</a></li>
-            <li><a href="{{ url_for('main.analyzer') }}">Emotion Analyzer</a></li>
-            <li><a href="{{ url_for('main.mood') }}">Mood Tracker</a></li>
-            <li><a href="{{ url_for('main.journal') }}">Journal</a></li>
-          </ul>
-        </div>
-        <div class="footer-col">
-          <h4>Account &amp; Support</h4>
-          <ul>
+      <div class="footer-col">
+        <h4>Features</h4>
+        <ul>
+          <li><a href="{{ url_for('main.chat') if current_user else url_for('auth.login', next='/chat') }}">AI Chat</a></li>
+          <li><a href="{{ url_for('main.analyzer') }}">Emotion Analyzer</a></li>
+          <li><a href="{{ url_for('main.mood') }}">Mood Tracker</a></li>
+          <li><a href="{{ url_for('main.journal') }}">Journal</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <ul>
+          {% if current_user %}
+            <li><a href="{{ url_for('main.dashboard') }}">Dashboard</a></li>
+            <li><a href="{{ url_for('auth.account') }}">Account settings</a></li>
+          {% else %}
             <li><a href="{{ url_for('auth.login', next='/chat') }}">Sign in</a></li>
             <li><a href="{{ url_for('auth.signup') }}">Create account</a></li>
-            <li><a href="{{ url_for('main.privacy') }}">Privacy &amp; Safety</a></li>
-            <li><a href="{{ url_for('main.dass') }}">DASS-21 Check-in</a></li>
-          </ul>
-        </div>
+          {% endif %}
+          <li><a href="{{ url_for('main.models') }}">Model Benchmarks</a></li>
+          <li><a href="{{ url_for('main.reports') }}">Reports</a></li>
+        </ul>
       </div>
 
+      <div class="footer-col">
+        <h4>Support</h4>
+        <ul>
+          <li><a href="{{ url_for('main.privacy') }}">Privacy &amp; Safety</a></li>
+          <li><a href="{{ url_for('main.dass') }}">DASS-21 Check-in</a></li>
+          <li><a href="tel:14416">Tele-MANAS: 14416</a></li>
+          <li><a href="tel:112">Emergency: 112</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-wrap footer-bottom">
       <p class="legal">
-        © 2026 {{ app_name }}. AI responses may be incorrect and are not a substitute for professional care.<br />
-        Support (India): <strong>Tele-MANAS 14416</strong> · Emergency: <strong>112</strong>
+        © 2026 {{ app_name }}. All Rights Reserved. · Not a substitute for professional mental health care. · Support (India): <strong>Tele-MANAS 14416</strong> · Emergency: <strong>112</strong>
       </p>
     </div>
   </footer>

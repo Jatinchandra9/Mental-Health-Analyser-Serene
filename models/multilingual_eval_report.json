@@ -1,0 +1,356 @@
+{
+  "model_version": "ml-emotion-tfidf-v1.0",
+  "architecture": "soft_vote_lr_svc_ensemble",
+  "baseline_vs_multilingual_test_5class": {
+    "eval_count": 144,
+    "legacy_hybrid_5class_macro_f1": 0.5809,
+    "legacy_hybrid_5class_acc": 0.5278,
+    "trained_multilingual_5class_macro_f1": 0.5645,
+    "trained_multilingual_5class_acc": 0.6319,
+    "label_distribution": {
+      "sadness": 42,
+      "fear": 24,
+      "anger": 24,
+      "neutral": 12,
+      "joy": 42
+    }
+  },
+  "baseline_vs_multilingual_holdout_5class": {
+    "eval_count": 46,
+    "legacy_hybrid_5class_macro_f1": 0.4862,
+    "legacy_hybrid_5class_acc": 0.4348,
+    "trained_multilingual_5class_macro_f1": 0.8481,
+    "trained_multilingual_5class_acc": 0.8696,
+    "label_distribution": {
+      "sadness": 17,
+      "joy": 13,
+      "fear": 6,
+      "anger": 6,
+      "neutral": 4
+    }
+  },
+  "crisis_safety_evaluation": {
+    "total": 34,
+    "tp": 17,
+    "fp": 0,
+    "tn": 17,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "by_category": {
+      "personal_suicidal": {
+        "correct": 7,
+        "total": 7
+      },
+      "direct_self_harm": {
+        "correct": 5,
+        "total": 5
+      },
+      "passive_not_existing": {
+        "correct": 5,
+        "total": 5
+      },
+      "historical_disclosure": {
+        "correct": 3,
+        "total": 3
+      },
+      "fictional_or_quoted": {
+        "correct": 5,
+        "total": 5
+      },
+      "negated_statement": {
+        "correct": 5,
+        "total": 5
+      },
+      "general_sadness": {
+        "correct": 4,
+        "total": 4
+      }
+    },
+    "by_language": {
+      "english": {
+        "correct": 15,
+        "total": 15
+      },
+      "hinglish": {
+        "correct": 11,
+        "total": 11
+      },
+      "hindi": {
+        "correct": 8,
+        "total": 8
+      }
+    },
+    "misses": []
+  },
+  "test_summary": {
+    "count": 144,
+    "top1_in_true_acc": 0.4722,
+    "micro_f1": 0.4071,
+    "macro_f1": 0.3929,
+    "samples_f1": 0.3877,
+    "ece_top1": 0.0739,
+    "intensity_accuracy": 0.5556,
+    "intensity_macro_f1": 0.5542,
+    "by_language": {
+      "english": {
+        "count": 48,
+        "top1_in_true_acc": 0.375,
+        "micro_f1": 0.3363,
+        "macro_f1": 0.2802,
+        "samples_f1": 0.2917
+      },
+      "hinglish": {
+        "count": 48,
+        "top1_in_true_acc": 0.4583,
+        "micro_f1": 0.3929,
+        "macro_f1": 0.3858,
+        "samples_f1": 0.3819
+      },
+      "hindi": {
+        "count": 48,
+        "top1_in_true_acc": 0.5833,
+        "micro_f1": 0.4912,
+        "macro_f1": 0.4877,
+        "samples_f1": 0.4896
+      }
+    },
+    "by_slice": {
+      "everyday": {
+        "count": 72,
+        "top1_in_true_acc": 0.4444,
+        "samples_f1": 0.3426
+      },
+      "idiom": {
+        "count": 18,
+        "top1_in_true_acc": 0.6111,
+        "samples_f1": 0.5185
+      },
+      "mixed": {
+        "count": 12,
+        "top1_in_true_acc": 0.75,
+        "samples_f1": 0.4861
+      },
+      "negation": {
+        "count": 12,
+        "top1_in_true_acc": 0.1667,
+        "samples_f1": 0.1667
+      },
+      "subtle": {
+        "count": 30,
+        "top1_in_true_acc": 0.4667,
+        "samples_f1": 0.4667
+      }
+    },
+    "weak_classes": [
+      {
+        "label": "stress",
+        "f1": 0.0,
+        "support": 12
+      },
+      {
+        "label": "hopelessness",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "hope_optimism",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "neutral",
+        "f1": 0.0,
+        "support": 6
+      },
+      {
+        "label": "happiness",
+        "f1": 0.1818,
+        "support": 18
+      },
+      {
+        "label": "fear",
+        "f1": 0.2,
+        "support": 12
+      },
+      {
+        "label": "sadness",
+        "f1": 0.2353,
+        "support": 18
+      },
+      {
+        "label": "confusion",
+        "f1": 0.2857,
+        "support": 6
+      },
+      {
+        "label": "overthinking",
+        "f1": 0.3636,
+        "support": 6
+      },
+      {
+        "label": "guilt_shame",
+        "f1": 0.4444,
+        "support": 18
+      },
+      {
+        "label": "excitement",
+        "f1": 0.4444,
+        "support": 6
+      },
+      {
+        "label": "numbness",
+        "f1": 0.5,
+        "support": 6
+      },
+      {
+        "label": "love_connection",
+        "f1": 0.5,
+        "support": 6
+      },
+      {
+        "label": "exhaustion",
+        "f1": 0.5556,
+        "support": 12
+      },
+      {
+        "label": "anger",
+        "f1": 0.6,
+        "support": 18
+      },
+      {
+        "label": "anxiety",
+        "f1": 0.6061,
+        "support": 12
+      },
+      {
+        "label": "calm_relief",
+        "f1": 0.625,
+        "support": 6
+      }
+    ]
+  },
+  "holdout_summary": {
+    "count": 46,
+    "top1_in_true_acc": 0.7391,
+    "micro_f1": 0.6481,
+    "macro_f1": 0.513,
+    "samples_f1": 0.6594,
+    "ece_top1": 0.1763,
+    "intensity_accuracy": 0.6304,
+    "intensity_macro_f1": 0.5943,
+    "by_language": {
+      "english": {
+        "count": 12,
+        "top1_in_true_acc": 0.6667,
+        "micro_f1": 0.5517,
+        "macro_f1": 0.265,
+        "samples_f1": 0.5556
+      },
+      "hinglish": {
+        "count": 18,
+        "top1_in_true_acc": 0.7778,
+        "micro_f1": 0.6667,
+        "macro_f1": 0.4917,
+        "samples_f1": 0.6852
+      },
+      "hindi": {
+        "count": 16,
+        "top1_in_true_acc": 0.75,
+        "micro_f1": 0.7027,
+        "macro_f1": 0.4042,
+        "samples_f1": 0.7083
+      }
+    },
+    "by_slice": {
+      "english": {
+        "count": 7,
+        "top1_in_true_acc": 0.5714,
+        "samples_f1": 0.4762
+      },
+      "hindi": {
+        "count": 11,
+        "top1_in_true_acc": 0.8182,
+        "samples_f1": 0.7879
+      },
+      "hinglish": {
+        "count": 9,
+        "top1_in_true_acc": 0.6667,
+        "samples_f1": 0.5926
+      },
+      "mixed": {
+        "count": 7,
+        "top1_in_true_acc": 0.8571,
+        "samples_f1": 0.5714
+      },
+      "negation": {
+        "count": 5,
+        "top1_in_true_acc": 0.4,
+        "samples_f1": 0.4
+      },
+      "sarcasm": {
+        "count": 2,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      },
+      "slang": {
+        "count": 2,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      },
+      "solitude": {
+        "count": 3,
+        "top1_in_true_acc": 1.0,
+        "samples_f1": 1.0
+      }
+    },
+    "weak_classes": [
+      {
+        "label": "stress",
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "label": "hopelessness",
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "label": "overthinking",
+        "f1": 0.0,
+        "support": 3
+      },
+      {
+        "label": "happiness",
+        "f1": 0.0,
+        "support": 4
+      },
+      {
+        "label": "love_connection",
+        "f1": 0.0,
+        "support": 1
+      },
+      {
+        "label": "hope_optimism",
+        "f1": 0.0,
+        "support": 4
+      },
+      {
+        "label": "exhaustion",
+        "f1": 0.5,
+        "support": 6
+      },
+      {
+        "label": "confusion",
+        "f1": 0.5,
+        "support": 2
+      },
+      {
+        "label": "anxiety",
+        "f1": 0.6,
+        "support": 5
+      }
+    ]
+  }
+}

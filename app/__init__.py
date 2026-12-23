@@ -3,30 +3,64 @@
 from __future__ import annotations
 
 import logging
-from urllib.parse import urlsplit
+import re
+from urllib.parse import urlsplit, urlunsplit
 
-from flask import Flask, g, jsonify, render_template, request
+from flask import Flask, g, jsonify, redirect, render_template, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.ai import load_models
 from app.ai.model_loader import ModelFilesMissingError
 from app.database import init_app as init_db_app
+from app.oauth import init_oauth, is_google_oauth_configured
 from app.security import get_csrf_token, verify_csrf_token
 from config import get_config
 
 
 class _PrivacyLogFilter(logging.Filter):
-    """Prevent accidental logging of user conversation bodies or auth fields."""
+    """Prevent accidental logging of user conversation bodies, passwords, tokens, or secrets."""
 
-    _SENSITIVE_TERMS = ("password", "authorization", "cookie", "message=", "memory_summary")
+    _SENSITIVE_TERMS = (
+        "password",
+        "authorization",
+        "cookie",
+        "message=",
+        "memory_summary",
+        "client_secret",
+        "access_token",
+        "id_token",
+        "refresh_token",
+        "code_verifier",
+    )
+    _SECRET_PATTERNS = (
+        re.compile(r"GOCSPX-[A-Za-z0-9_-]{8,}"),
+        re.compile(r"AIza[0-9A-Za-z_-]{16,}"),
+        re.compile(r"ya29\.[0-9A-Za-z._-]{12,}"),
+        re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
+    )
+
+    def __init__(self, secret_literals: tuple[str, ...] = ()) -> None:
+        super().__init__()
+        self._secret_literals = tuple(s for s in secret_literals if len(s) >= 8)
 
     def filter(self, record: logging.LogRecord) -> bool:
         try:
-            rendered = record.getMessage().lower()
+            rendered = record.getMessage()
         except Exception:
             return True
-        if any(term in rendered for term in self._SENSITIVE_TERMS):
+        low = rendered.lower()
+        exc_txt = str(getattr(record, "exc_text", "") or "")
+        combined = f"{rendered}\n{exc_txt}"
+        has_sensitive = (
+            any(term in low for term in self._SENSITIVE_TERMS)
+            or any(pat.search(combined) for pat in self._SECRET_PATTERNS)
+            or any(lit in combined for lit in self._secret_literals)
+        )
+        if has_sensitive:
             record.msg = "[redacted sensitive log entry]"
             record.args = ()
+            if record.exc_text:
+                record.exc_text = "[redacted traceback]"
         return True
 
 
@@ -37,13 +71,24 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     if config_overrides:
         app.config.update(config_overrides)
 
-    # Privacy-safe log filter (never dump passwords or conversation contents into logs)
-    log_filter = _PrivacyLogFilter()
+    if app.config.get("TRUST_PROXY_HEADERS"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)  # type: ignore[method-assign]
+
+    # Privacy-safe log filter (never dump passwords, tokens, OAuth secrets, or chat bodies into logs)
+    secret_literals = (
+        str(app.config.get("SECRET_KEY") or ""),
+        str(app.config.get("GOOGLE_CLIENT_SECRET") or ""),
+    )
+    log_filter = _PrivacyLogFilter(secret_literals=secret_literals)
     app.logger.addFilter(log_filter)
     logging.getLogger("werkzeug").addFilter(log_filter)
+    logging.getLogger("authlib").addFilter(log_filter)
 
     # Initialize SQLite database (10 tables + WAL + safe migrations)
     init_db_app(app)
+
+    # Initialize Google OAuth 2.0 / OIDC client (lazy; no startup network calls)
+    init_oauth(app)
 
     # Load ML model artifacts once; degrade gracefully if missing
     app.extensions["model_error"] = None
@@ -61,6 +106,17 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
 
+    # Enforce HTTPS in production / when FORCE_HTTPS is active
+    @app.before_request
+    def enforce_https():
+        if app.config.get("FORCE_HTTPS") and not request.is_secure:
+            if request.method in ("GET", "HEAD"):
+                parts = urlsplit(request.url)
+                https_url = urlunsplit(("https", parts.netloc, parts.path, parts.query, parts.fragment))
+                return redirect(https_url, code=308)
+            return jsonify({"error": "HTTPS is required for state-changing requests."}), 403
+        return None
+
     # CSRF protection for state-changing requests
     @app.before_request
     def enforce_csrf():
@@ -69,11 +125,12 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
             return None
 
-        # Reject explicit cross-origin requests immediately
+        # Reject explicit cross-origin or null-origin requests immediately
         origin = request.headers.get("Origin")
-        if origin:
-            origin_host = urlsplit(origin).netloc
-            if origin_host and origin_host != request.host:
+        if origin is not None:
+            origin_clean = origin.strip()
+            origin_host = urlsplit(origin_clean).netloc
+            if not origin_clean or origin_clean.lower() == "null" or not origin_host or origin_host != request.host:
                 return jsonify({"error": "Cross-origin request blocked (CSRF)."}), 403
 
         json_body = request.get_json(silent=True)
@@ -100,29 +157,38 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             "default-src 'self'; "
             "script-src 'self'; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; "
+            "img-src 'self' data: https://*.googleusercontent.com; "
             "font-src 'self'; "
             "connect-src 'self'; "
             "frame-ancestors 'none'; "
             "base-uri 'self'; "
-            "form-action 'self'",
+            "form-action 'self' https://accounts.google.com",
         )
         if app.config.get("ENABLE_HSTS"):
             response.headers.setdefault(
                 "Strict-Transport-Security",
                 "max-age=31536000; includeSubDomains",
             )
-        # Prevent browser back-button caching of authenticated/personal pages
+        # Prevent browser back-button or landing-page caching of session-sensitive HTML
+        if not request.path.startswith("/static/"):
+            response.headers["Vary"] = "Cookie"
         if getattr(g, "user", None) is not None or request.path in (
+            "/",
+            "/home",
             "/chat",
             "/account",
             "/dashboard",
+            "/analyzer",
+            "/dass",
             "/mood",
             "/journal",
             "/reports",
             "/memory",
+            "/models",
+            "/privacy",
             "/login",
             "/signup",
+            "/auth/google/link",
         ):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
             response.headers["Pragma"] = "no-cache"
@@ -139,6 +205,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             "user_preferences": getattr(g, "user_preferences", None),
             "csrf_token": get_csrf_token(),
             "model_error": app.extensions.get("model_error"),
+            "google_oauth_enabled": is_google_oauth_configured(app),
         }
 
     # Error handlers (JSON for /api/* and themed HTML for pages)

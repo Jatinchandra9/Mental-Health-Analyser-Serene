@@ -13,6 +13,7 @@ env/
 .env
 .env.local
 .env.*.local
+.secret_key
 
 # Local SQLite database (never commit user data)
 instance/
@@ -21,8 +22,12 @@ instance/
 *.db-shm
 *.sqlite3
 
-# Large binary ML artifacts (reproducible in ~6s via: python3 train_models.py)
+# Large binary ML artifacts (reproducible locally)
 models/*.joblib
+models/*_emotion/
+models/serene_*/
+*.safetensors
+*.pt
 
 # Duplicate compressed dataset archive (unpacked CSV is already tracked)
 data/*.zip

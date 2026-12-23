@@ -154,6 +154,7 @@ def build_friendly_checkin(
     is_clarify: bool = False,
     emotion_report: dict[str, Any] | None = None,
     understanding: dict[str, Any] | None = None,
+    hinglish_info: dict[str, Any] | None = None,
     user_text: str = "",
 ) -> dict[str, Any]:
     """Return compact Emotion -> Intensity -> Suggestion data OR immediate Crisis Support card."""
@@ -282,6 +283,46 @@ def build_friendly_checkin(
                 "tone_shift": shift_note,
                 "estimated_intensity": "Low",
                 "explanation": "Educational question.",
+                "limitations": _LIMITATIONS_TEXT,
+            },
+        }
+
+    # If Hinglish/Hindi contextual analysis matched a nuanced phrase (negation, contrast, mixed, etc.),
+    # prefer it directly so Roman Hindi meaning is NEVER destroyed by English-only models.
+    if hinglish_info and hinglish_info.get("matched") and (
+        hinglish_info.get("language") in ("hinglish", "hindi")
+        or hinglish_info.get("rule_id") in ("neg_depressed_tired", "neg_khush", "better_still_sad", "happy_and_nervous", "strong_outside_broken_inside")
+    ):
+        prim = hinglish_info.get("primary_emotion") or "Unclear"
+        sec = hinglish_info.get("secondary_emotion")
+        emo_display = f"{prim} and {sec}" if sec else prim
+        h_int = hinglish_info.get("intensity") or "Moderate"
+        if h_int not in ("Low", "Moderate", "High"):
+            h_int = "Moderate"
+        return {
+            "is_crisis": False,
+            "is_imminent": False,
+            "is_clarify": False,
+            "title": "Emotional Check-In",
+            "language": hinglish_info.get("language", "hinglish"),
+            "state_label": "Mixed Emotions" if hinglish_info.get("is_mixed") else emo_display,
+            "emotion": emo_display,
+            "feeling": f"{emo_display} (mixed)" if hinglish_info.get("is_mixed") else emo_display,
+            "primary_emotion": prim,
+            "secondary_emotion": sec,
+            "intensity": h_int,
+            "confidence": hinglish_info.get("confidence", 0.78),
+            "suggestion": hinglish_info.get("suggestion") or "Thoda pause lo aur ek chhote step se shuru karo.",
+            "summary": hinglish_info.get("explanation") or f"Message suggests {emo_display.lower()}.",
+            "meaning": emo_display,
+            "note": _LIMITATIONS_TEXT,
+            "details": {
+                "main_emotion": prim,
+                "other_emotions": [sec] if sec else [],
+                "trigger": (understanding or {}).get("trigger"),
+                "tone_shift": (understanding or {}).get("shift_note"),
+                "estimated_intensity": h_int,
+                "explanation": hinglish_info.get("explanation") or "",
                 "limitations": _LIMITATIONS_TEXT,
             },
         }

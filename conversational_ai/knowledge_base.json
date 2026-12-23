@@ -1,0 +1,122 @@
+[
+  {
+    "id": "stress_management",
+    "title": "Stress Management & Task Triage",
+    "tags": ["stress", "pressure", "overwhelmed", "tension", "pareshan", "bojh", "deadlines"],
+    "content": "Chronic stress activates sympathetic fight-or-flight arousal even during desk tasks. Breaking ambiguous load into one concrete 15–20 minute unit, relaxing shoulders/jaw, and taking a brief screen-free pause reduces cognitive overload without forcing unrealistic perfection.",
+    "practical_tip": "Pick just one smallest doable unit right now, work on it for 20 minutes, then take a 5-minute pause.",
+    "citation": "WHO Doing What Matters in Times of Stress (CC BY-NC-SA 3.0 IGO)"
+  },
+  {
+    "id": "emotional_regulation",
+    "title": "Emotional Regulation & Affect Labeling",
+    "tags": ["emotion", "feelings", "overwhelmed", "upset", "ghabrahat", "udaas", "mix", "mood"],
+    "content": "Naming specific emotions ('I notice stress and disappointment' instead of 'I feel bad') lowers amygdala reactivity—a finding known as affect labeling. Emotions rise and fall like waves when observed without immediate self-judgment.",
+    "practical_tip": "Try naming two words for what you feel right now without judging them as good or bad.",
+    "citation": "Lieberman et al. (Affect Labeling), NIMH Emotional Wellness Toolkit"
+  },
+  {
+    "id": "anxiety_coping",
+    "title": "Anxiety Coping & Slow Paced Breathing",
+    "tags": ["anxiety", "anxious", "worry", "panic", "nervous", "bechaini", "ghabrahat", "fear", "heart racing"],
+    "content": "Anxiety pulls attention toward catastrophic 'what-if' predictions. Extending the exhale longer than the inhale (such as inhaling 4 seconds, exhaling 6 seconds) stimulates vagal tone and signals physical safety to the nervous system.",
+    "practical_tip": "Inhale for 4 seconds, pause briefly, and exhale slowly for 6 seconds across 4 cycles.",
+    "citation": "NHS Every Mind Matters / APA Anxiety Management Guidance"
+  },
+  {
+    "id": "cbt_reframing",
+    "title": "Cognitive Behavioral Reframing (Facts vs Predictions)",
+    "tags": ["overthinking", "overthink", "thoughts", "loop", "failure", "fail", "worthless", "bekaar", "negative thoughts"],
+    "content": "In CBT, unhelpful automatic thoughts like 'I will fail everything' or 'nobody likes me' are treated as hypotheses rather than facts. Checking evidence for and against a thought—and asking what you'd say to a close friend—softens rigid all-or-nothing thinking.",
+    "practical_tip": "Separate one repeating worry into 'what I know for certain right now' vs 'what my fear is predicting'.",
+    "citation": "Beck Institute CBT Principles / NHS Talking Therapies Self-Help"
+  },
+  {
+    "id": "grounding",
+    "title": "Sensory Grounding (5-4-3-2-1 Method)",
+    "tags": ["panic", "numb", "empty", "khali", "disconnected", "racing", "scared", "overthinking", "freeze"],
+    "content": "When mind racing, panic, or emotional numbness pulls you out of the present, sensory grounding shifts attention back to immediate physical reality through sight, touch, and sound.",
+    "practical_tip": "Notice 5 things you can see, 4 physical textures you can touch, and 3 steady sounds around you.",
+    "citation": "NIMH / Mayo Clinic Behavioral Grounding Techniques"
+  },
+  {
+    "id": "mindfulness",
+    "title": "Mindfulness & Non-Judgmental Awareness",
+    "tags": ["mindfulness", "calm", "peace", "shanti", "sukoon", "present", "restless", "bechaini"],
+    "content": "Mindfulness is not forcing an empty mind—it is simply noticing when attention drifts to past regrets or future fears and gently returning once to breath or surroundings without frustration.",
+    "practical_tip": "Give yourself 60 seconds to notice your breathing rhythm without trying to force thoughts away.",
+    "citation": "APA Mindfulness-Based Stress Reduction Overview"
+  },
+  {
+    "id": "sleep_hygiene",
+    "title": "Sleep Hygiene & Nighttime Overthinking",
+    "tags": ["sleep", "insomnia", "neend", "night", "raat", "late", "tired", "exhausted", "thak", "awake"],
+    "content": "Worry peaks late at night when external distractions drop and prefrontal inhibition fatigues. Writing tomorrow's single priority on paper before bed, dimming bright screens 30 minutes prior, and keeping wake time steady protect restorative sleep.",
+    "practical_tip": "Park tomorrow's nagging tasks in 3 quick bullet points on paper before turning off your lights.",
+    "citation": "CDC Sleep Hygiene Guidelines / NIMHANS Wellness Guide"
+  },
+  {
+    "id": "healthy_coping",
+    "title": "Healthy Everyday Coping Strategies",
+    "tags": ["cope", "coping", "burnout", "exhausted", "thak", "drained", "low", "udaas", "mann nahi"],
+    "content": "Sustainable coping combines problem-focused action (narrowing what is within control today) with emotion-focused care (hydration, sunlight, talking to someone safe, and lowering unrealistic demands on low-energy days).",
+    "practical_tip": "Pick one low-effort physical reset first—water, stepping toward daylight, or stretching for 2 minutes.",
+    "citation": "Mental Health Foundation UK / WHO Coping Guidance"
+  },
+  {
+    "id": "behavioral_activation",
+    "title": "Behavioral Activation for Low Mood & Inertia",
+    "tags": ["sad", "low", "empty", "no motivation", "mann nahi karta", "bored", "numb", "lonely", "khali"],
+    "content": "Waiting to feel motivated before acting often keeps low mood stuck. Behavioral activation reverses the order gently: choosing one small, realistic 5-minute action (tea, a short walk, texting a friend) creates tiny sparks of agency before motivation arrives.",
+    "practical_tip": "Choose one tiny 5-minute action you can do even while energy feels low, rather than waiting for full motivation.",
+    "citation": "APA Evidence-Based Behavioral Activation Summary"
+  },
+  {
+    "id": "emotional_resilience",
+    "title": "Building Emotional Resilience After Setbacks",
+    "tags": ["rejected", "rejection", "failed", "disappointed", "hopeless", "haar", "toot", "setback"],
+    "content": "Resilience does not mean never feeling hurt—it means allowing disappointment without turning one setback into a permanent identity story, leaning on supportive people, and adjusting the next realistic step.",
+    "practical_tip": "Remind yourself that one difficult result or day reflects a tough moment, not your permanent worth.",
+    "citation": "APA Building Your Resilience Public Guide"
+  },
+  {
+    "id": "self_esteem",
+    "title": "Self-Esteem, Guilt & Self-Compassion",
+    "tags": ["worthless", "guilt", "shame", "regret", "insecure", "bekaar", "sharm", "compare", "comparison", "behind"],
+    "content": "Harsh self-criticism increases shame and avoidance. Research by Kristin Neff shows self-compassion—speaking to yourself with the fairness you'd offer a close friend—supports accountability better than self-attack.",
+    "practical_tip": "Ask: 'If my close friend had this exact tough week, what honest, kind thing would I say to them?'",
+    "citation": "APA Self-Compassion & Self-Esteem Literature"
+  },
+  {
+    "id": "relationship_communication",
+    "title": "Healthy Relationship Boundaries & Communication",
+    "tags": ["lonely", "akela", "friends", "family", "parents", "relationship", "breakup", "anger", "gussa", "misunderstood", "koi samajhta nahi"],
+    "content": "Using calm 'I feel ... when ... because ...' statements instead of sweeping blame lowers defensiveness during family or relationship tension. Feeling lonely even around others is often a sign of missing emotionally safe, authentic conversation rather than headcount.",
+    "practical_tip": "If talking to someone today, share one honest 'I feel' sentence about how you're doing rather than holding everything inside.",
+    "citation": "Gottman / APA Interpersonal Communication Basics"
+  },
+  {
+    "id": "academic_pressure",
+    "title": "Managing Exam & Academic Syllabus Pressure",
+    "tags": ["exam", "exams", "padhai", "syllabus", "marks", "study", "viva", "college", "ada", "subject", "paper", "assignment"],
+    "content": "Staring at an entire unfinished syllabus triggers paralysis and avoidance. Time-boxing one specific chapter/topic (e.g., 20 minutes focused review + 5-minute break, listing remaining units by weightage) converts vague panic into visible progress.",
+    "practical_tip": "List just the remaining units/topics on paper, pick the shortest or highest-weight one first, and run one 20-minute focus block.",
+    "citation": "NIMHANS Student Stress & Study Skills Resource"
+  },
+  {
+    "id": "work_stress",
+    "title": "Work Stress, Boundaries & Burnout Prevention",
+    "tags": ["work", "office", "job", "boss", "deadline", "burnout", "career", "promotion", "manager", "routine"],
+    "content": "Burnout grows from sustained high demand without psychological detachment or clear recovery boundaries. Clarifying top 1–2 priorities with a manager when overloaded and protecting post-work decompression preserves energy.",
+    "practical_tip": "Separate today's 1–2 must-finish deliverables from tasks that can be deferred or clarified tomorrow.",
+    "citation": "WHO Burn-out & Occupational Health Overview"
+  },
+  {
+    "id": "professional_help",
+    "title": "When to Seek Professional Mental Health Support",
+    "tags": ["therapist", "counselor", "doctor", "help", "psychiatrist", "depressed", "weeks", "persistent", "helpless", "hopeless"],
+    "content": "AI companions offer supportive reflection but cannot diagnose or replace trained clinicians. Seeking a counselor, psychologist, psychiatrist, or Tele-MANAS (14416 in India) is strongly helpful when distress lasts weeks, disrupts sleep/eating/study, or feels hard to carry alone.",
+    "practical_tip": "Consider speaking with a campus counselor, doctor, or calling Tele-MANAS (14416, free & confidential in India) if these feelings stay heavy.",
+    "citation": "MoHFW India Tele-MANAS (14416) / NIMH Help for Mental Illnesses"
+  }
+]

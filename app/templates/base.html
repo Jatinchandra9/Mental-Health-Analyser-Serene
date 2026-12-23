@@ -112,6 +112,10 @@
 
       <!-- Secondary Utility Links -->
       <div class="sidebar-utility-links">
+        <a href="{{ url_for('main.home') }}" class="nav-tab {% if request.endpoint == 'main.home' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>
+          <span>Home</span>
+        </a>
         <a href="{{ url_for('main.privacy') }}" class="nav-tab {% if request.endpoint == 'main.privacy' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
           <span>Help &amp; Support</span>
@@ -177,7 +181,11 @@
           aria-expanded="false"
         >
           <span class="avatar-circle" aria-hidden="true">
-            {{ (current_user.name[0] | upper) if current_user else 'G' }}
+            {% if current_user and current_user.avatar_url %}
+              <img src="{{ current_user.avatar_url }}" alt="" class="avatar-img" referrerpolicy="no-referrer" />
+            {% else %}
+              {{ (current_user.name[0] | upper) if current_user else 'G' }}
+            {% endif %}
           </span>
           <span class="profile-meta">
             <span class="profile-name">{{ current_user.name if current_user else 'Guest' }}</span>

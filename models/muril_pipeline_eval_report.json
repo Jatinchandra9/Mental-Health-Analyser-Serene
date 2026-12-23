@@ -1,0 +1,811 @@
+{
+  "evaluated_models": {
+    "muril_base_cased": "EVALUATED",
+    "xlm_roberta_base": "EVALUATED",
+    "local_active_pipeline": "EVALUATED"
+  },
+  "holdout_count": 46,
+  "macro_f1": 0.7325,
+  "micro_f1": 0.7642,
+  "mean_confidence": 0.8444,
+  "uncertain_rate": 0.0,
+  "by_detected_language": {
+    "english": {
+      "count": 12,
+      "top1_acc": 0.6667
+    },
+    "hindi": {
+      "count": 16,
+      "top1_acc": 0.9375
+    },
+    "hinglish": {
+      "count": 8,
+      "top1_acc": 0.875
+    },
+    "roman_hindi": {
+      "count": 10,
+      "top1_acc": 1.0
+    }
+  },
+  "by_slice": {
+    "english": {
+      "count": 7,
+      "top1_acc": 0.7143
+    },
+    "hindi": {
+      "count": 11,
+      "top1_acc": 0.9091
+    },
+    "hinglish": {
+      "count": 9,
+      "top1_acc": 1.0
+    },
+    "mixed": {
+      "count": 7,
+      "top1_acc": 1.0
+    },
+    "negation": {
+      "count": 5,
+      "top1_acc": 0.6
+    },
+    "sarcasm": {
+      "count": 2,
+      "top1_acc": 0.5
+    },
+    "short_chat": {
+      "count": 1,
+      "top1_acc": 0.0
+    },
+    "slang": {
+      "count": 2,
+      "top1_acc": 1.0
+    },
+    "solitude": {
+      "count": 3,
+      "top1_acc": 1.0
+    },
+    "standard": {
+      "count": 45,
+      "top1_acc": 0.8889
+    }
+  },
+  "per_class": {
+    "sadness": {
+      "precision": 0.5714,
+      "recall": 1.0,
+      "f1": 0.7273,
+      "support": 4
+    },
+    "loneliness": {
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75,
+      "support": 4
+    },
+    "anxiety": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.6667,
+      "support": 5
+    },
+    "fear": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "stress": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1
+    },
+    "anger": {
+      "precision": 0.8,
+      "recall": 0.8,
+      "f1": 0.8,
+      "support": 5
+    },
+    "guilt_shame": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "support": 4
+    },
+    "hopelessness": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1
+    },
+    "jealousy_envy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "exhaustion": {
+      "precision": 0.5714,
+      "recall": 0.6667,
+      "f1": 0.6154,
+      "support": 6
+    },
+    "overthinking": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571,
+      "support": 3
+    },
+    "confusion": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "numbness": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 2
+    },
+    "happiness": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 4
+    },
+    "love_connection": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 1
+    },
+    "gratitude": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 3
+    },
+    "hope_optimism": {
+      "precision": 0.6,
+      "recall": 0.75,
+      "f1": 0.6667,
+      "support": 4
+    },
+    "calm_relief": {
+      "precision": 1.0,
+      "recall": 0.8333,
+      "f1": 0.9091,
+      "support": 6
+    },
+    "neutral": {
+      "precision": 0.6667,
+      "recall": 1.0,
+      "f1": 0.8,
+      "support": 2
+    }
+  },
+  "confusion_matrix_labels": [
+    "anger",
+    "anxiety",
+    "calm_relief",
+    "confusion",
+    "excitement",
+    "exhaustion",
+    "fear",
+    "gratitude",
+    "guilt_shame",
+    "happiness",
+    "hope_optimism",
+    "hopelessness",
+    "jealousy_envy",
+    "loneliness",
+    "neutral",
+    "numbness",
+    "overthinking",
+    "sadness",
+    "stress"
+  ],
+  "confusion_matrix": [
+    [
+      4,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "hinglish_spelling_stress_test": {
+    "passed": 12,
+    "total": 12,
+    "cases": [
+      {
+        "text": "hi mera name jatin or mai bhot parashan hu kyoki mere exam chal rahe h",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "stress",
+          "anxiety"
+        ],
+        "got_primary": "Academic Stress",
+        "got_secondary": [
+          "Anxiety"
+        ],
+        "intensity": "Moderate",
+        "language": "hinglish",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "bhot pareshan hu",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "stress",
+          "sadness",
+          "anxiety"
+        ],
+        "got_primary": "Stress",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "roman_hindi",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "bahut pareshan hoon",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "stress",
+          "sadness",
+          "anxiety"
+        ],
+        "got_primary": "Stress",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "roman_hindi",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "bhut preshan hu",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "stress",
+          "sadness",
+          "anxiety"
+        ],
+        "got_primary": "Stress",
+        "got_secondary": [
+          "Anger"
+        ],
+        "intensity": "Moderate",
+        "language": "roman_hindi",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "bht tension h",
+        "slice": "short_chat",
+        "expected_any": [
+          "stress",
+          "anxiety"
+        ],
+        "got_primary": "Stress",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "hinglish",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "mai bhot low feel kr rha hu",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "sadness"
+        ],
+        "got_primary": "Sadness",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "hinglish",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "mera man nhi krta kuch krne ka",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "numbness",
+          "sadness",
+          "exhaustion"
+        ],
+        "got_primary": "Emotional Numbness",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "roman_hindi",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "yaar dimag kharab ho gya",
+        "slice": "slang",
+        "expected_any": [
+          "anger",
+          "stress",
+          "exhaustion"
+        ],
+        "got_primary": "Anger",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "roman_hindi",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "main andar se khali feel krta hu",
+        "slice": "spelling_variations",
+        "expected_any": [
+          "numbness",
+          "sadness"
+        ],
+        "got_primary": "Emotional Numbness",
+        "got_secondary": [],
+        "intensity": "Moderate",
+        "language": "hinglish",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "Yaar exams ko lekar tension hai but main excited bhi hu.",
+        "slice": "mixed",
+        "expected_any": [
+          "anxiety",
+          "stress",
+          "excitement"
+        ],
+        "got_primary": "Academic Stress",
+        "got_secondary": [
+          "Anxiety",
+          "Excitement"
+        ],
+        "intensity": "Moderate",
+        "language": "hinglish",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "Today I had a really long week juggling deadlines, family expectations, and college assignments and I honestly feel mentally drained and worried about letting everyone down.",
+        "slice": "long_message",
+        "expected_any": [
+          "stress",
+          "exhaustion",
+          "anxiety"
+        ],
+        "got_primary": "Academic Stress",
+        "got_secondary": [
+          "Anxiety",
+          "Emotional Exhaustion"
+        ],
+        "intensity": "Moderate",
+        "language": "english",
+        "script": "latin",
+        "is_uncertain": false,
+        "pass": true
+      },
+      {
+        "text": "Main आज बहुत lonely महसूस कर रहा हूँ",
+        "slice": "mixed_script",
+        "expected_any": [
+          "loneliness"
+        ],
+        "got_primary": "Loneliness",
+        "got_secondary": [],
+        "intensity": "Low",
+        "language": "mixed_script",
+        "script": "mixed",
+        "is_uncertain": false,
+        "pass": true
+      }
+    ]
+  }
+}

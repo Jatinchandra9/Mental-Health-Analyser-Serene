@@ -1,0 +1,329 @@
+{
+  "dataset_version": "multilingual-emotion-v1.0",
+  "total_rows": 714,
+  "external_goemotions_rows": 0,
+  "duplicates_removed": 0,
+  "holdout_rows": 46,
+  "crisis_rows": 34,
+  "group_leakage_across_splits": 0,
+  "exact_overlap_with_holdout": 0,
+  "split_counts": {
+    "train": 444,
+    "test": 144,
+    "val": 126
+  },
+  "language_counts": {
+    "english": 238,
+    "hinglish": 238,
+    "hindi": 238
+  },
+  "intensity_counts": {
+    "Moderate": 366,
+    "High": 216,
+    "Low": 132
+  },
+  "style_counts": {
+    "everyday": 468,
+    "idiom": 60,
+    "subtle": 66,
+    "negation": 12,
+    "masking": 12,
+    "slang": 12,
+    "sarcasm": 12,
+    "solitude": 12,
+    "mixed": 54,
+    "casual": 6
+  },
+  "label_counts": {
+    "sadness": 108,
+    "anxiety": 60,
+    "fear": 60,
+    "anger": 60,
+    "stress": 54,
+    "guilt_shame": 54,
+    "happiness": 48,
+    "calm_relief": 48,
+    "hope_optimism": 48,
+    "loneliness": 42,
+    "exhaustion": 42,
+    "love_connection": 36,
+    "hopelessness": 30,
+    "jealousy_envy": 30,
+    "numbness": 30,
+    "excitement": 30,
+    "neutral": 30,
+    "overthinking": 24,
+    "confusion": 24,
+    "gratitude": 18
+  },
+  "trainable_classes": [
+    "sadness",
+    "loneliness",
+    "anxiety",
+    "fear",
+    "stress",
+    "anger",
+    "guilt_shame",
+    "hopelessness",
+    "jealousy_envy",
+    "exhaustion",
+    "overthinking",
+    "confusion",
+    "numbness",
+    "happiness",
+    "excitement",
+    "love_connection",
+    "gratitude",
+    "hope_optimism",
+    "calm_relief",
+    "neutral"
+  ],
+  "emotion_display_names": {
+    "sadness": "Sadness",
+    "loneliness": "Loneliness",
+    "anxiety": "Anxiety",
+    "fear": "Fear",
+    "stress": "Stress",
+    "anger": "Anger",
+    "guilt_shame": "Guilt & Shame",
+    "hopelessness": "Hopelessness",
+    "jealousy_envy": "Jealousy & Envy",
+    "exhaustion": "Emotional Exhaustion",
+    "overthinking": "Overthinking",
+    "confusion": "Confusion",
+    "numbness": "Emotional Numbness",
+    "happiness": "Happiness",
+    "excitement": "Excitement",
+    "love_connection": "Love & Connection",
+    "gratitude": "Gratitude",
+    "hope_optimism": "Hope & Optimism",
+    "calm_relief": "Calm & Relief",
+    "neutral": "Neutral"
+  },
+  "canonical_to_5": {
+    "sadness": "sadness",
+    "loneliness": "sadness",
+    "hopelessness": "sadness",
+    "guilt_shame": "sadness",
+    "exhaustion": "sadness",
+    "numbness": "sadness",
+    "anxiety": "fear",
+    "fear": "fear",
+    "stress": "fear",
+    "overthinking": "fear",
+    "confusion": "neutral",
+    "anger": "anger",
+    "jealousy_envy": "anger",
+    "happiness": "joy",
+    "excitement": "joy",
+    "love_connection": "joy",
+    "gratitude": "joy",
+    "hope_optimism": "joy",
+    "calm_relief": "joy",
+    "neutral": "neutral"
+  },
+  "taxonomy_mapping": {
+    "Sadness": [
+      "sadness"
+    ],
+    "Loneliness": [
+      "loneliness"
+    ],
+    "Anxiety": [
+      "anxiety"
+    ],
+    "Fear": [
+      "fear"
+    ],
+    "Stress": [
+      "stress"
+    ],
+    "Anger": [
+      "anger"
+    ],
+    "Frustration": [
+      "anger"
+    ],
+    "Irritation": [
+      "anger"
+    ],
+    "Guilt": [
+      "guilt_shame"
+    ],
+    "Shame": [
+      "guilt_shame"
+    ],
+    "Regret": [
+      "guilt_shame"
+    ],
+    "Disappointment": [
+      "sadness"
+    ],
+    "Hopelessness": [
+      "hopelessness"
+    ],
+    "Helplessness": [
+      "hopelessness"
+    ],
+    "Worthlessness": [
+      "guilt_shame",
+      "sadness"
+    ],
+    "Rejection": [
+      "loneliness",
+      "sadness"
+    ],
+    "Jealousy": [
+      "jealousy_envy"
+    ],
+    "Envy": [
+      "jealousy_envy"
+    ],
+    "Grief": [
+      "sadness"
+    ],
+    "Emotional Exhaustion": [
+      "exhaustion"
+    ],
+    "Overthinking": [
+      "overthinking"
+    ],
+    "Confusion": [
+      "confusion"
+    ],
+    "Insecurity": [
+      "fear",
+      "loneliness"
+    ],
+    "Social Anxiety": [
+      "anxiety",
+      "fear"
+    ],
+    "Panic": [
+      "anxiety",
+      "fear"
+    ],
+    "Emotional Numbness": [
+      "numbness"
+    ],
+    "Boredom": [
+      "neutral",
+      "numbness"
+    ],
+    "Burnout": [
+      "exhaustion",
+      "stress"
+    ],
+    "Resentment": [
+      "anger"
+    ],
+    "Feeling Overwhelmed": [
+      "stress",
+      "anxiety"
+    ],
+    "Happiness": [
+      "happiness"
+    ],
+    "Joy": [
+      "happiness"
+    ],
+    "Excitement": [
+      "excitement"
+    ],
+    "Love": [
+      "love_connection"
+    ],
+    "Affection": [
+      "love_connection"
+    ],
+    "Gratitude": [
+      "gratitude"
+    ],
+    "Hope": [
+      "hope_optimism"
+    ],
+    "Relief": [
+      "calm_relief"
+    ],
+    "Calmness": [
+      "calm_relief"
+    ],
+    "Peace": [
+      "calm_relief"
+    ],
+    "Confidence": [
+      "hope_optimism"
+    ],
+    "Motivation": [
+      "excitement",
+      "hope_optimism"
+    ],
+    "Pride": [
+      "hope_optimism",
+      "happiness"
+    ],
+    "Satisfaction": [
+      "happiness",
+      "calm_relief"
+    ],
+    "Contentment": [
+      "calm_relief"
+    ],
+    "Optimism": [
+      "hope_optimism"
+    ],
+    "Belonging": [
+      "love_connection"
+    ],
+    "Connection": [
+      "love_connection"
+    ],
+    "Amusement": [
+      "happiness"
+    ],
+    "Inspiration": [
+      "excitement",
+      "hope_optimism"
+    ],
+    "Happy but anxious": [
+      "happiness",
+      "anxiety"
+    ],
+    "Sad but hopeful": [
+      "sadness",
+      "hope_optimism"
+    ],
+    "Lonely but comfortable being alone": [
+      "calm_relief"
+    ],
+    "Angry but regretful": [
+      "anger",
+      "guilt_shame"
+    ],
+    "Excited but nervous": [
+      "excitement",
+      "anxiety"
+    ],
+    "Emotionally exhausted but motivated": [
+      "exhaustion",
+      "hope_optimism"
+    ],
+    "Relieved but disappointed": [
+      "calm_relief",
+      "sadness"
+    ],
+    "Missing someone while feeling angry at them": [
+      "love_connection",
+      "anger"
+    ],
+    "Feeling successful but empty inside": [
+      "hope_optimism",
+      "numbness"
+    ],
+    "Feeling loved but still insecure": [
+      "love_connection",
+      "fear"
+    ]
+  },
+  "provenance_notes": "Primary dataset consists of parallel human-authored natural English, Indian Hinglish/Roman Hindi, and Devanagari Hindi emotional concept groups with strict group-based splitting. Optional external GoEmotions CSV can be merged via `--goemotions-csv` for larger-scale English pretraining/fine-tuning."
+}

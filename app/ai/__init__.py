@@ -13,10 +13,21 @@ from app.ai.adaptive_learning import (
 )
 from app.ai.analyzer import EMOTION_COLORS, EMOTION_ORDER, analyze_text
 from app.ai.checkin import build_friendly_checkin
+from app.ai.conversation_insights import (
+    CONVERSATION_LIMITATIONS,
+    analyze_full_conversation,
+    extract_conversation_context_digest,
+)
 from app.ai.emotional_understanding import (
     match_education_topic,
     match_life_topic,
     understand_emotions,
+)
+from app.ai.hinglish_nlp import (
+    analyze_hinglish_context,
+    detect_language,
+    generate_hinglish_reply,
+    normalize_hinglish,
 )
 from app.ai.inference import (
     clean_text,
@@ -41,8 +52,9 @@ from app.ai.memory_engine import (
     summarize_conversation,
 )
 from app.ai.model_loader import ModelRegistry, load_models
+from app.ai.multilingual_model import get_multilingual_model_info, predict_multilingual
 from app.ai.prompts import BASE_SYSTEM_PROMPT, PERSONALITY_MODES, build_system_prompt
-from app.ai.safety import HELPLINE_TEXT, SafetyResult, sanitize_output, screen_input
+from app.ai.safety import HELPLINE_TEXT, SafetyResult, get_safety_response, sanitize_output, screen_input
 
 __all__ = [
     "build_personal_dashboard_insights",
@@ -56,14 +68,24 @@ __all__ = [
     "resolve_effective_style",
     "run_nightly_aggregate_job",
     "build_friendly_checkin",
+    "analyze_full_conversation",
+    "extract_conversation_context_digest",
+    "CONVERSATION_LIMITATIONS",
     "understand_emotions",
     "match_education_topic",
     "match_life_topic",
+    "detect_language",
+    "normalize_hinglish",
+    "analyze_hinglish_context",
+    "generate_hinglish_reply",
+    "get_safety_response",
     "EMOTION_COLORS",
     "EMOTION_ORDER",
     "analyze_text",
     "ModelRegistry",
     "load_models",
+    "get_multilingual_model_info",
+    "predict_multilingual",
     "clean_text",
     "is_crisis",
     "score_to_stage",

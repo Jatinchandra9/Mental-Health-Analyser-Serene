@@ -1,6 +1,6 @@
 /* Serene — Calm Sage Green UI, Markdown, History, Mood, Journal, Reports & ML Views */
 
-// Automatically attach CSRF token to same-origin mutating fetch requests
+// Automatically attach CSRF & authenticated-client markers to same-origin fetch requests
 (function installCsrfFetchHook() {
   if (typeof window.fetch !== "function") return;
   const origFetch = window.fetch.bind(window);
@@ -8,16 +8,19 @@
     const method = String((init && init.method) || "GET").toUpperCase();
     const urlStr = typeof input === "string" ? input : (input && input.url) || "";
     const isSameOrigin = !/^https?:\/\//i.test(urlStr) || urlStr.startsWith(window.location.origin);
-    if (isSameOrigin && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-      const meta = document.querySelector('meta[name="csrf-token"]');
-      const token = meta ? meta.getAttribute("content") : "";
-      if (token) {
-        const headers = new Headers((init && init.headers) || {});
-        if (!headers.has("X-CSRF-Token")) {
+    if (isSameOrigin) {
+      const headers = new Headers((init && init.headers) || {});
+      if (document.body && document.body.dataset.authenticated === "true" && urlStr.includes("/api/") && !headers.has("X-Authenticated-Client")) {
+        headers.set("X-Authenticated-Client", "1");
+      }
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        const token = meta ? meta.getAttribute("content") : "";
+        if (token && !headers.has("X-CSRF-Token")) {
           headers.set("X-CSRF-Token", token);
         }
-        init = { ...init, headers };
       }
+      init = { ...init, headers };
     }
     return origFetch(input, init);
   };
@@ -34,8 +37,6 @@ const state = {
   chatHistory: [],
   isGenerating: false,
   abortController: null,
-  typingTimer: null,
-  stopTypingFn: null,
   dassQuestions: [],
   dassAnswers: {},
   settings: loadSettings(),
@@ -50,7 +51,7 @@ function loadSettings() {
     model: "rf",
     llmEndpoint: "",
     llmModel: "",
-    showMlBadges: true,
+    showMlBadges: false,
     aiPersonality: "empathetic",
   };
   try {
@@ -358,7 +359,7 @@ function initThemeAndSidebar() {
     if (llmEndpoint) llmEndpoint.value = state.settings.llmEndpoint;
     if (llmModel) llmModel.value = state.settings.llmModel;
     if (toggleMlBadges) toggleMlBadges.checked = Boolean(state.settings.showMlBadges);
-    document.querySelectorAll(".simple-checkin-card, .checkin-card").forEach((el) => {
+    document.querySelectorAll(".simple-checkin-card").forEach((el) => {
       el.classList.toggle("hidden", !state.settings.showMlBadges);
     });
   }
@@ -592,6 +593,8 @@ function resetChatToWelcome() {
   state.chatHistory = [];
   if (chatUI.titleEl) chatUI.titleEl.textContent = "Serene";
   if (chatUI.stageBadge) chatUI.stageBadge.classList.add("hidden");
+  const insLink = document.getElementById("viewInsightsLink");
+  if (insLink) insLink.classList.add("hidden");
   const sumBtn = document.getElementById("summarizeChatBtn");
   if (sumBtn) sumBtn.classList.add("hidden");
   const clearBtn = document.getElementById("clearChatBtn");
@@ -607,14 +610,6 @@ function stopGeneration() {
     state.abortController.abort();
     state.abortController = null;
   }
-  if (state.stopTypingFn) {
-    state.stopTypingFn();
-    state.stopTypingFn = null;
-  }
-  if (state.typingTimer) {
-    clearInterval(state.typingTimer);
-    state.typingTimer = null;
-  }
   state.isGenerating = false;
   if (chatUI) {
     chatUI.sendBtn.classList.remove("hidden");
@@ -622,13 +617,61 @@ function stopGeneration() {
   }
 }
 
+let openConvAbort = null;
+
+function showChatBanner(message, { type = "info" } = {}) {
+  if (!chatUI || !chatUI.messagesEl) return;
+  let banner = document.getElementById("chatStatusBanner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "chatStatusBanner";
+    banner.className = `flash flash-${type}`;
+    banner.style.margin = "12px auto 0";
+    banner.style.maxWidth = "760px";
+    chatUI.messagesEl.prepend(banner);
+  }
+  banner.className = `flash flash-${type}`;
+  banner.textContent = message;
+}
+
 async function openConversation(conversationId) {
-  if (!chatUI) return;
+  if (!chatUI || !conversationId) return;
   stopGeneration();
+  if (openConvAbort) {
+    openConvAbort.abort();
+  }
+  openConvAbort = new AbortController();
+
   try {
-    const res = await fetch(`/api/conversations/${conversationId}`);
-    if (!res.ok) return;
-    const data = await res.json();
+    const res = await fetch(`/api/conversations/${conversationId}`, {
+      signal: openConvAbort.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401 || data.auth_required) {
+      showChatBanner("Your session expired due to inactivity. Redirecting to sign in…", { type: "info" });
+      const nextTarget = encodeURIComponent(`/chat?conv=${conversationId}`);
+      window.location.href = `/login?next=${nextTarget}`;
+      return;
+    }
+
+    if (!res.ok || !data.conversation) {
+      if (res.status === 404 && isAuthenticated()) {
+        try {
+          const sessRes = await fetch("/api/session");
+          const sess = await sessRes.json().catch(() => ({}));
+          if (sess && sess.authenticated === false) {
+            showChatBanner("Your session expired. Redirecting to sign in…", { type: "info" });
+            window.location.href = `/login?next=${encodeURIComponent(`/chat?conv=${conversationId}`)}`;
+            return;
+          }
+        } catch (_ignored) {}
+      }
+      showChatBanner(data.error || "Unable to open this conversation right now.", { type: "error" });
+      loadConversationsList();
+      return;
+    }
+
     state.activeConversationId = data.conversation.id;
     state.chatHistory = [];
     if (chatUI.titleEl) chatUI.titleEl.textContent = data.conversation.title || "Serene";
@@ -657,11 +700,19 @@ async function openConversation(conversationId) {
     }
     const sumBtn = document.getElementById("summarizeChatBtn");
     if (sumBtn) sumBtn.classList.remove("hidden");
+    const insLink = document.getElementById("viewInsightsLink");
+    if (insLink && isAuthenticated()) {
+      insLink.href = `/reports?conv=${conversationId}`;
+      insLink.classList.remove("hidden");
+    }
     const clearBtn = document.getElementById("clearChatBtn");
     if (clearBtn) clearBtn.classList.remove("hidden");
     renderConversationsList();
     window.history.replaceState({}, "", `/chat?conv=${conversationId}`);
-  } catch (_e) {}
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    showChatBanner("Network issue while loading conversation. Please try again.", { type: "error" });
+  }
 }
 
 function initChatPage() {
@@ -746,6 +797,10 @@ function initChatPage() {
 
   function updateStagePill(prediction, checkin) {
     if (!stageBadge || (!prediction && !checkin)) return;
+    if (!state.settings.showMlBadges && !(checkin && checkin.is_crisis)) {
+      stageBadge.classList.add("hidden");
+      return;
+    }
     const info = checkin || fallbackCheckin(prediction);
     stageBadge.className = `stage-pill live-reading-pill ${info.is_crisis ? "stage-extremely-severe" : "stage-minimum"}`;
     stageBadge.textContent = info.state_label;
@@ -770,14 +825,13 @@ function initChatPage() {
     actions.appendChild(regenBtn);
   }
 
-  function buildAssistantExtras(row, rawText, { prediction, checkin, messageId, timestamp, safety }) {
+  function buildAssistantExtras(row, rawText, { prediction, checkin, messageId, timestamp, safety, userNeed }) {
     const body = row.querySelector(".msg-body");
 
     if (checkin || prediction) {
       const info = checkin || fallbackCheckin(prediction, safety);
-      const card = document.createElement("div");
-
       if (info.is_crisis || info.is_clarify) {
+        const card = document.createElement("div");
         card.className = `crisis-card${info.is_imminent ? " crisis-imminent" : ""}${info.is_clarify ? " crisis-clarify" : ""}`;
         const helplines = (info.helplines || [
           { name: "Tele-MANAS", number: "14416", desc: "Free, confidential, 24/7 mental health support in India" },
@@ -801,8 +855,9 @@ function initChatPage() {
           ${info.safety_question ? `<p class="crisis-question">${escapeHtml(info.safety_question)}</p>` : ""}
         `;
         body.appendChild(card);
-      } else {
-        card.className = `simple-checkin-card${state.settings.showMlBadges ? "" : " hidden"}`;
+      } else if (state.settings.showMlBadges && userNeed !== "insight_request") {
+        const card = document.createElement("div");
+        card.className = "simple-checkin-card";
         const emotionText = info.emotion || info.feeling || info.state_label || "Unclear";
         const intensityLevel = ["Low", "Moderate", "High"].includes(info.intensity)
           ? info.intensity
@@ -826,6 +881,16 @@ function initChatPage() {
         `;
         body.appendChild(card);
       }
+    }
+
+    if (userNeed === "insight_request" && isAuthenticated() && state.activeConversationId) {
+      const linkCard = document.createElement("div");
+      linkCard.className = "insight-chat-pill";
+      linkCard.innerHTML = `
+        <span>Want the full structured reflection saved privately?</span>
+        <a class="btn-ghost btn-sm" href="/reports?conv=${encodeURIComponent(state.activeConversationId)}">Open Mental Health Insights →</a>
+      `;
+      body.appendChild(linkCard);
     }
 
     const footer = document.createElement("div");
@@ -962,6 +1027,8 @@ function initChatPage() {
     let metaCheckin = null;
     let metaSafety = null;
     let metaEngine = "hybrid_builtin";
+    let metaUserNeed = null;
+    let metaConversationInsight = null;
     let metaTimestamp = null;
     let metaMessageId = null;
     let gotFirstToken = false;
@@ -1032,6 +1099,11 @@ function initChatPage() {
               if (titleEl) titleEl.textContent = payload.conversation.title || "Serene";
               const sumBtn = document.getElementById("summarizeChatBtn");
               if (sumBtn) sumBtn.classList.remove("hidden");
+              const insLink = document.getElementById("viewInsightsLink");
+              if (insLink && isAuthenticated()) {
+                insLink.href = `/reports?conv=${payload.conversation.id}`;
+                insLink.classList.remove("hidden");
+              }
               const clearBtn = document.getElementById("clearChatBtn");
               if (clearBtn) clearBtn.classList.remove("hidden");
               window.history.replaceState({}, "", `/chat?conv=${payload.conversation.id}`);
@@ -1051,6 +1123,8 @@ function initChatPage() {
           } else if (eventName === "done") {
             streamedText = payload.reply || streamedText;
             metaEngine = payload.engine || metaEngine;
+            metaUserNeed = payload.user_need || metaUserNeed;
+            metaConversationInsight = payload.conversation_insight || null;
             metaSafety = payload.safety || metaSafety;
             metaTimestamp = payload.assistant_message ? payload.assistant_message.created_at : null;
             metaMessageId = payload.assistant_message ? payload.assistant_message.id : null;
@@ -1069,10 +1143,12 @@ function initChatPage() {
           prediction: metaPrediction,
           checkin: metaCheckin,
           messageId: metaMessageId,
-          llmUsed: metaEngine === "ollama_local",
+          llmUsed: metaEngine === "ollama_local" || metaEngine === "qwen3_lora_local",
           timestamp: metaTimestamp,
           engine: metaEngine,
           safety: metaSafety,
+          userNeed: metaUserNeed,
+          conversationInsight: metaConversationInsight,
         });
         refreshRegenerateButtons();
         if (regenerate && state.chatHistory.length && state.chatHistory[state.chatHistory.length - 1].role === "assistant") {
@@ -1090,14 +1166,26 @@ function initChatPage() {
           buildAssistantExtras(loadingRow, streamedText, {
             prediction: metaPrediction,
             checkin: metaCheckin,
-            llmUsed: metaEngine === "ollama_local",
+            llmUsed: metaEngine === "ollama_local" || metaEngine === "qwen3_lora_local",
             timestamp: metaTimestamp,
             engine: metaEngine,
             safety: metaSafety,
+            userNeed: metaUserNeed,
+            conversationInsight: metaConversationInsight,
           });
           refreshRegenerateButtons();
+          if (regenerate && state.chatHistory.length && state.chatHistory[state.chatHistory.length - 1].role === "assistant") {
+            state.chatHistory[state.chatHistory.length - 1].content = streamedText;
+          } else {
+            state.chatHistory.push({ role: "user", content: userMessage });
+            state.chatHistory.push({ role: "assistant", content: streamedText });
+          }
         } else {
           bubble.innerHTML = "<em>Generation stopped.</em>";
+          if (!regenerate) {
+            state.chatHistory.push({ role: "user", content: userMessage });
+          }
+          refreshRegenerateButtons();
         }
       } else {
         bubble.textContent = "Could not reach the Flask backend. Make sure `app.py` is running.";
@@ -2531,6 +2619,30 @@ function initAuthPage() {
       }
     });
   });
+
+  const googleBtn = document.getElementById("googleAuthBtn");
+  if (googleBtn) {
+    googleBtn.addEventListener("click", (e) => {
+      if (googleBtn.classList.contains("is-loading")) {
+        e.preventDefault();
+        return;
+      }
+      const rememberEl = document.querySelector('input[name="remember_me"]');
+      if (rememberEl) {
+        const dest = new URL(googleBtn.href, window.location.origin);
+        if (rememberEl.checked) {
+          dest.searchParams.set("remember_me", "1");
+        } else {
+          dest.searchParams.delete("remember_me");
+        }
+        googleBtn.href = dest.pathname + dest.search;
+      }
+      googleBtn.classList.add("is-loading");
+      googleBtn.setAttribute("aria-busy", "true");
+      const label = googleBtn.querySelector(".google-btn-label");
+      if (label) label.textContent = "Connecting to Google…";
+    });
+  }
 }
 
 /* ===== Dedicated Mood Tracker Page ===== */
@@ -2830,9 +2942,248 @@ function initJournalPage() {
 }
 
 /* ===== Dedicated Reports Page ===== */
+function renderInsightCardHtml(item, { isPreview = false } = {}) {
+  const emotions = item.emotions || {};
+  const concerns = item.concerns || {};
+  const patterns = item.patterns || {};
+  const suggestions = item.suggestions || {};
+  const risk = item.risk_assessment || {};
+
+  const mainEmo = (emotions.main || []).join(", ") || "General reflection";
+  const secEmo = (emotions.secondary || []).join(", ");
+  const intensity = item.estimated_intensity || "Low";
+  const stressors = (concerns.stressors || []).join(", ");
+  const coping = (concerns.coping_difficulties || []).join(", ");
+  const provided = (suggestions.provided || []).join(", ");
+  const shifts = [...(emotions.positive_shifts || []), ...(emotions.negative_shifts || [])];
+  const observed = patterns.observed || [];
+  const uncertain = patterns.uncertain || [];
+  const reportId = item.id || "";
+  const convId = item.conversation_id || "";
+
+  const riskHtml = risk && risk.requested
+    ? `
+      <div class="insight-risk-box">
+        <div class="insight-subhead">Optional Text-Based Risk Estimate</div>
+        <p style="margin:4px 0"><strong>${escapeHtml(risk.estimate_label || "Pattern estimate")}</strong></p>
+        ${(risk.evidence_notes || []).map((n) => `<p class="muted-xs" style="margin:2px 0">• ${escapeHtml(n)}</p>`).join("")}
+        <p class="muted-xs" style="margin-top:6px">${escapeHtml(risk.limitations || item.limitations || "")}</p>
+        <div class="preset-group" style="margin-top:8px">
+          <a class="chip" href="tel:14416">Tele-MANAS: 14416</a>
+          <a class="chip" href="tel:112">Emergency: 112</a>
+        </div>
+      </div>`
+    : (reportId
+      ? `<div style="margin-top:8px">
+          <button type="button" class="btn-ghost btn-sm insight-add-risk-btn" data-report-id="${reportId}">
+            Request Optional Text Risk Estimate
+          </button>
+        </div>`
+      : "");
+
+  return `
+    <div class="insight-detail-card" ${reportId ? `data-report-id="${reportId}"` : ""}>
+      <div class="insight-card-top">
+        <div>
+          <span class="chip">${isPreview ? "Fresh Analysis" : "Saved Report"}</span>
+          <span class="intensity-pill intensity-${escapeHtml(intensity).toLowerCase()}" style="margin-left:6px">
+            Intensity: ${escapeHtml(intensity)}
+          </span>
+          <span class="muted-xs" style="margin-left:8px">${escapeHtml((item.conversation_date || item.updated_at || "").slice(0, 16))}</span>
+        </div>
+        <div class="preset-group">
+          ${convId ? `<a class="btn-ghost btn-sm" href="/chat?conv=${convId}">Open Chat</a>` : ""}
+          ${reportId ? `<button type="button" class="btn-ghost btn-sm insight-del-report-btn" data-report-id="${reportId}">Delete Report</button>` : ""}
+          ${convId ? `<button type="button" class="btn-ghost btn-sm insight-del-conv-btn" data-conv-id="${convId}">Delete Chat</button>` : ""}
+        </div>
+      </div>
+
+      <h4 style="margin:10px 0 4px">${escapeHtml(item.conversation_title || "Conversation Reflection")}</h4>
+      <p style="margin:0 0 10px">${escapeHtml(item.summary || "")}</p>
+
+      <div class="insight-grid">
+        <div class="insight-cell">
+          <span class="simple-checkin-label">Emotions Detected</span>
+          <div><strong>${escapeHtml(mainEmo)}</strong>${secEmo ? ` <span class="muted-xs">(also: ${escapeHtml(secEmo)})</span>` : ""}</div>
+          ${emotions.trajectory ? `<div class="muted-xs" style="margin-top:4px">${escapeHtml(emotions.trajectory)}</div>` : ""}
+          ${shifts.length ? `<div class="muted-xs" style="margin-top:4px">${shifts.map((s) => escapeHtml(s)).join(" ")}</div>` : ""}
+        </div>
+        <div class="insight-cell">
+          <span class="simple-checkin-label">Themes &amp; What You Needed</span>
+          <div><strong>Need:</strong> ${escapeHtml(concerns.inferred_user_need || "Supportive listening")}</div>
+          ${stressors ? `<div class="muted-xs" style="margin-top:4px"><strong>Stressors:</strong> ${escapeHtml(stressors)}</div>` : ""}
+          ${coping ? `<div class="muted-xs" style="margin-top:2px"><strong>Coping challenges:</strong> ${escapeHtml(coping)}</div>` : ""}
+          ${provided ? `<div class="muted-xs" style="margin-top:2px"><strong>Support explored:</strong> ${escapeHtml(provided)} — ${escapeHtml(suggestions.helpfulness || "")}</div>` : ""}
+        </div>
+      </div>
+
+      ${observed.length || uncertain.length ? `
+        <div class="insight-grid" style="margin-top:10px">
+          <div class="insight-cell">
+            <span class="simple-checkin-label">Observed in These Messages</span>
+            <ul class="insight-bullets">${observed.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+          </div>
+          <div class="insight-cell">
+            <span class="simple-checkin-label">What Cannot Be Confirmed</span>
+            <ul class="insight-bullets">${uncertain.map((u) => `<li>${escapeHtml(u)}</li>`).join("")}</ul>
+          </div>
+        </div>` : ""}
+
+      ${riskHtml}
+
+      ${reportId ? `
+        <div class="insight-notes-row">
+          <label class="simple-checkin-label" for="notes-${reportId}">Your Private Reflection Notes</label>
+          <div class="insight-notes-input-row">
+            <textarea id="notes-${reportId}" class="text-input insight-notes-input" rows="2" placeholder="Add a personal note about what helped or how you felt…">${escapeHtml(item.user_notes || "")}</textarea>
+            <button type="button" class="btn-ghost btn-sm insight-save-notes-btn" data-report-id="${reportId}">Save Notes</button>
+          </div>
+        </div>` : ""}
+    </div>`;
+}
+
 function initReportsPage() {
   const listEl = document.getElementById("repList");
   const filterEl = document.getElementById("repFilterSelect");
+  const convSelectEl = document.getElementById("insightConvSelect");
+  const analyzeBtn = document.getElementById("analyzeConvBtn");
+  const includeRiskChk = document.getElementById("insightIncludeRiskChk");
+  const retainChk = document.getElementById("insightRetainDetailsChk");
+  const previewEl = document.getElementById("insightPreviewCard");
+  const insightsListEl = document.getElementById("insightReportsList");
+
+  function bindInsightActions(container) {
+    if (!container) return;
+    container.querySelectorAll(".insight-save-notes-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rid = btn.dataset.reportId;
+        const ta = container.querySelector(`#notes-${rid}`);
+        const notes = ta ? ta.value : "";
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/api/insights/reports/${rid}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_notes: notes }),
+          });
+          if (res.ok) {
+            btn.textContent = "Saved ✓";
+            setTimeout(() => { btn.textContent = "Save Notes"; }, 1400);
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll(".insight-add-risk-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rid = btn.dataset.reportId;
+        btn.disabled = true;
+        btn.textContent = "Generating estimate…";
+        const res = await fetch(`/api/insights/reports/${rid}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ include_risk: true }),
+        });
+        if (res.ok) {
+          await loadConversationInsights();
+        } else {
+          btn.disabled = false;
+          btn.textContent = "Request Optional Text Risk Estimate";
+        }
+      });
+    });
+
+    container.querySelectorAll(".insight-del-report-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm("Delete this saved Mental Health Insights report?")) return;
+        const res = await fetch(`/api/insights/reports/${btn.dataset.reportId}`, { method: "DELETE" });
+        if (res.ok) {
+          if (previewEl) previewEl.classList.add("hidden");
+          await loadConversationInsights();
+        }
+      });
+    });
+
+    container.querySelectorAll(".insight-del-conv-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm("Delete this conversation and its messages permanently?")) return;
+        const res = await fetch(`/api/conversations/${btn.dataset.convId}`, { method: "DELETE" });
+        if (res.ok) {
+          if (previewEl) previewEl.classList.add("hidden");
+          loadConversationsList();
+          await loadConversationInsights();
+        }
+      });
+    });
+  }
+
+  async function loadConversationInsights() {
+    if (!insightsListEl || !isAuthenticated()) return;
+    const res = await fetch("/api/insights/conversations");
+    if (!res.ok) return;
+    const data = await res.json();
+    const convs = data.conversations || [];
+    const reports = data.reports || [];
+
+    if (convSelectEl) {
+      const urlConv = new URLSearchParams(window.location.search).get("conv");
+      const currentVal = convSelectEl.value || urlConv || "";
+      convSelectEl.innerHTML = '<option value="">Select a saved conversation…</option>' + convs
+        .map((c) => {
+          const dt = (c.updated_at || c.created_at || "").slice(0, 10);
+          return `<option value="${c.id}">${escapeHtml(c.title || "Conversation")} (${c.message_count || 0} msgs · ${escapeHtml(dt)})</option>`;
+        })
+        .join("");
+      if (currentVal && convs.some((c) => String(c.id) === String(currentVal))) {
+        convSelectEl.value = String(currentVal);
+      }
+    }
+
+    if (!reports.length) {
+      insightsListEl.innerHTML = '<p class="muted-sm">No private conversation insight reports yet. Choose a conversation above to generate one.</p>';
+      return;
+    }
+    insightsListEl.innerHTML = reports.map((r) => renderInsightCardHtml(r)).join("");
+    bindInsightActions(insightsListEl);
+  }
+
+  analyzeBtn?.addEventListener("click", async () => {
+    const cid = convSelectEl ? convSelectEl.value : "";
+    if (!cid) {
+      window.alert("Please select a conversation to analyze.");
+      return;
+    }
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = "Analyzing conversation…";
+    try {
+      const res = await fetch(`/api/insights/conversations/${cid}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          include_risk: Boolean(includeRiskChk && includeRiskChk.checked),
+          retain_sensitive: retainChk ? Boolean(retainChk.checked) : true,
+          save_report: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.report || data.insight) && previewEl) {
+        previewEl.innerHTML = renderInsightCardHtml(data.report || data.insight, { isPreview: true });
+        previewEl.classList.remove("hidden");
+        bindInsightActions(previewEl);
+        await loadConversationInsights();
+      }
+    } finally {
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = "Generate Insights Report";
+    }
+  });
+
+  if (insightsListEl) {
+    loadConversationInsights();
+  }
+
   if (!listEl) return;
 
   async function loadReports() {
@@ -2879,7 +3230,9 @@ function initReportsPage() {
 document.addEventListener("DOMContentLoaded", () => {
   state.settings = loadSettings();
   initThemeAndSidebar();
-  loadConversationsList();
+  if (isAuthenticated()) {
+    loadConversationsList();
+  }
 
   document.getElementById("chatSearchInput")?.addEventListener("input", renderConversationsList);
 

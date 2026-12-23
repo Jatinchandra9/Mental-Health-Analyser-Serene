@@ -55,29 +55,78 @@
         </form>
       </section>
 
-      <!-- Change Password -->
+      <!-- Password / Local Login Setup -->
       <section class="card stack-card">
-        <h3>Change Password</h3>
-        <p class="muted-sm">Verify your current password before setting a new one.</p>
+        <h3>{{ 'Change Password' if current_user.has_password else 'Set a Local Password' }}</h3>
+        <p class="muted-sm">
+          {% if current_user.has_password %}
+            Verify your current password before setting a new one.
+          {% else %}
+            You signed in with Google. Optionally add a password so you can also sign in with email and password.
+          {% endif %}
+        </p>
         <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           <input type="hidden" name="action" value="change_password" />
-          <div class="field">
-            <label for="current_password">Current Password</label>
-            <input id="current_password" name="current_password" type="password" class="text-input" required />
-          </div>
+          {% if current_user.has_password %}
+            <div class="field">
+              <label for="current_password">Current Password</label>
+              <input id="current_password" name="current_password" type="password" class="text-input" required />
+            </div>
+          {% endif %}
           <div class="field">
             <label for="new_password">New Password</label>
-            <input id="new_password" name="new_password" type="password" class="text-input" placeholder="At least 6 characters" required />
+            <input id="new_password" name="new_password" type="password" class="text-input" placeholder="12+ chars or long unique passphrase" minlength="12" autocomplete="new-password" required />
+            <p class="muted-xs" style="margin-top:4px">Create a long, unique passphrase, don’t reuse passwords, avoid names/DOBs, and turn on a password manager.</p>
           </div>
           <div class="field">
             <label for="confirm_password">Confirm New Password</label>
             <input id="confirm_password" name="confirm_password" type="password" class="text-input" required />
           </div>
-          <button type="submit" class="btn-ghost">Update Password</button>
+          <button type="submit" class="btn-ghost">{{ 'Update Password' if current_user.has_password else 'Set Password' }}</button>
         </form>
       </section>
     </div>
+
+    <!-- Connected Accounts (Google Sign-In) -->
+    <section class="card stack-card">
+      <h3>Connected Sign-In Methods</h3>
+      <div class="connected-row">
+        <div>
+          <strong>Google / Gmail</strong>
+          <div class="muted-xs">
+            {% if current_user.google_sub %}
+              Linked to your verified Google account ({{ current_user.email }}).
+            {% else %}
+              Not linked yet. Connect your Google account for one-click sign-in.
+            {% endif %}
+          </div>
+        </div>
+        <div>
+          {% if current_user.google_sub %}
+            {% if current_user.has_password %}
+              <form method="post" action="{{ url_for('auth.account') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <input type="hidden" name="action" value="unlink_google" />
+                <button type="submit" class="btn-ghost btn-sm">Disconnect Google</button>
+              </form>
+            {% else %}
+              <span class="chip">Active primary sign-in</span>
+            {% endif %}
+          {% else %}
+            <a href="{{ url_for('auth.google_login', intent='link') }}" class="btn-google btn-sm">
+              <svg class="google-logo" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z"/>
+                <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+              </svg>
+              <span>Link Google Account</span>
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </section>
 
     <div class="two-col">
       <!-- AI Preferences -->
@@ -121,7 +170,11 @@
           </div>
           <label class="checkbox-row">
             <input type="checkbox" name="show_ml_badges" value="1" {% if preferences.settings.show_ml_badges %}checked{% endif %} />
-            <span>Show ML analysis badges below AI responses</span>
+            <span>Show optional emotional check-in notes below normal chat replies</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="store_sensitive_chat_details" value="1" {% if preferences.settings.get('store_sensitive_chat_details', True) %}checked{% endif %} />
+            <span>Allow saving stressor context inside private Insights reports (never affects crisis support)</span>
           </label>
           <button type="submit" class="btn-primary btn-sm">Save Preferences</button>
         </form>
@@ -211,10 +264,17 @@
       <form method="post" action="{{ url_for('auth.account') }}" class="auth-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
         <input type="hidden" name="action" value="delete_account" />
-        <div class="field">
-          <label for="delete_password">Confirm Password</label>
-          <input id="delete_password" name="delete_password" type="password" class="text-input" placeholder="Enter your password to confirm" required />
-        </div>
+        {% if current_user.has_password %}
+          <div class="field">
+            <label for="delete_password">Confirm Password</label>
+            <input id="delete_password" name="delete_password" type="password" class="text-input" placeholder="Enter your password to confirm" required />
+          </div>
+        {% else %}
+          <div class="field">
+            <label for="delete_confirm_phrase">Type DELETE to confirm</label>
+            <input id="delete_confirm_phrase" name="delete_confirm_phrase" type="text" class="text-input" placeholder="DELETE" autocomplete="off" required />
+          </div>
+        {% endif %}
         <label class="checkbox-row">
           <input type="checkbox" name="confirm_delete" value="1" required />
           <span>I understand this action is permanent and cannot be undone.</span>

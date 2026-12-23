@@ -1,0 +1,28 @@
+{
+  "calibration_version": "muril-base-cased-v2.0-thresholds",
+  "source": "Per-class F1 thresholds tuned on validation split for google/muril-base-cased.",
+  "default_threshold": 0.42,
+  "uncertainty_threshold": 0.28,
+  "per_class_thresholds": {
+    "sadness": 0.68,
+    "loneliness": 0.34,
+    "anxiety": 0.6,
+    "fear": 0.28,
+    "stress": 0.72,
+    "anger": 0.48,
+    "guilt_shame": 0.28,
+    "hopelessness": 0.28,
+    "jealousy_envy": 0.54,
+    "exhaustion": 0.34,
+    "overthinking": 0.28,
+    "confusion": 0.66,
+    "numbness": 0.72,
+    "happiness": 0.66,
+    "excitement": 0.28,
+    "love_connection": 0.34,
+    "gratitude": 0.45,
+    "hope_optimism": 0.28,
+    "calm_relief": 0.54,
+    "neutral": 0.28
+  }
+}

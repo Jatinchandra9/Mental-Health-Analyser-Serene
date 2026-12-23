@@ -24,7 +24,7 @@ class MindStagePhase3TestCase(unittest.TestCase):
     def tearDown(self):
         self.tmpdir.cleanup()
 
-    def _signup(self, client, name, email, password="SecurePass9!", remember=False):
+    def _signup(self, client, name, email, password="SecurePass99!", remember=False):
         data = {
             "name": name,
             "email": email,
@@ -35,7 +35,7 @@ class MindStagePhase3TestCase(unittest.TestCase):
             data["remember_me"] = "1"
         return client.post("/signup", data=data, follow_redirects=True)
 
-    def _login(self, client, email, password="SecurePass9!", remember=False):
+    def _login(self, client, email, password="SecurePass99!", remember=False):
         data = {"email": email, "password": password}
         if remember:
             data["remember_me"] = "1"
@@ -230,7 +230,7 @@ class MindStagePhase3TestCase(unittest.TestCase):
             "/account",
             data={
                 "action": "change_password",
-                "current_password": "SecurePass9!",
+                "current_password": "SecurePass99!",
                 "new_password": "NewStrongPass9!",
                 "confirm_password": "NewStrongPass9!",
             },

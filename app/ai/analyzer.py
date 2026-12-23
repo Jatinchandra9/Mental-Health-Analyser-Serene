@@ -15,10 +15,12 @@ from __future__ import annotations
 import os
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from app.ai.inference import clean_text, predict_chat_stage
 from app.ai.model_loader import ModelRegistry
+from app.ai.multilingual_model import predict_multilingual
 from app.ai.safety import sanitize_output, screen_input
 
 EMOTION_ORDER = ["sadness", "fear", "anger", "joy", "neutral"]
@@ -110,8 +112,13 @@ POSITIVE_INDICATOR_RULES: list[tuple[str, list[str]]] = [
 
 @lru_cache(maxsize=1)
 def _load_hf_emotion_pipeline():
-    """Load DistilRoBERTa emotion pipeline if cached locally or download explicitly enabled."""
+    """Load DistilRoBERTa emotion pipeline ONLY if cached locally or download explicitly enabled."""
     allow_download = os.getenv("ENABLE_HF_DOWNLOAD", "0") == "1"
+    if not allow_download:
+        # Guard against transformers attempting network HEAD checks for adapter_config.json when uncached
+        safe_dir = Path.home() / ".cache" / "huggingface" / "hub" / f"models--{HF_MODEL_NAME.replace('/', '--')}" / "snapshots"
+        if not safe_dir.exists() or not any(p.is_dir() for p in safe_dir.iterdir()):
+            return None
     try:
         from transformers import pipeline
 
@@ -257,7 +264,8 @@ def _compute_intensity(
     if safety_level == "crisis":
         # NEVER generate a simplistic numerical suicide/danger prediction from text
         return {"level": "Urgent", "score": None}
-    if emotions_pct["neutral"] >= 60 and safety_level == "safe":
+    dominant_bucket = max(EMOTION_ORDER, key=lambda k: emotions_pct[k])
+    if (emotions_pct["neutral"] >= 60 or dominant_bucket == "neutral") and safety_level == "safe":
         capped = min(score, 40)
         return {"level": "Moderate" if capped >= 32 else "Low", "score": capped}
     if safety_level == "elevated" or score >= 62 or distress_stage == "severe":
@@ -389,13 +397,17 @@ def analyze_text(
     registry: ModelRegistry,
     *,
     model_key: str = "rf",
+    safety: Any = None,
+    distress: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run the full dual-branch Emotion + Distress analysis pipeline."""
     cleaned = clean_text(text)
-    safety = screen_input(text)
+    if safety is None:
+        safety = screen_input(text)
 
     # Branch B: Existing TF-IDF + Random Forest / Logistic Regression distress model
-    distress = predict_chat_stage(text, model_key, registry)
+    if distress is None:
+        distress = predict_chat_stage(text, model_key, registry)
     if safety.is_crisis:
         # Suppress numerical probabilities/confidence when crisis or immediate-danger cues appear
         distress = {
@@ -446,14 +458,23 @@ def analyze_text(
             ),
         }
 
-    # Branch A: Emotion classification (DistilRoBERTa if cached, else calibrated offline hybrid)
-    hf_scores = _detect_emotions_hf(text)
-    if hf_scores is not None:
-        raw_emotions = hf_scores
-        emotion_backend = HF_MODEL_NAME
+    # Branch A: Trained Multilingual Emotion Model (EN / Hinglish / Roman Hindi / Devanagari)
+    # Preserves DistilRoBERTa (if cached/enabled) & offline hybrid strictly as fallbacks—never blindly blended!
+    ml_out = predict_multilingual(text)
+    if ml_out is not None and (
+        ml_out.get("language") in ("hinglish", "hindi")
+        or not ml_out.get("is_uncertain")
+    ):
+        raw_emotions = ml_out["emotion_5"]
+        emotion_backend = f"{ml_out['backend']} ({ml_out['model_version']})"
     else:
-        raw_emotions = _detect_emotions_hybrid(text, distress["stage"], distress["probabilities"])
-        emotion_backend = "hybrid_lexicon_tfidf"
+        hf_scores = _detect_emotions_hf(text)
+        if hf_scores is not None:
+            raw_emotions = hf_scores
+            emotion_backend = HF_MODEL_NAME
+        else:
+            raw_emotions = _detect_emotions_hybrid(text, distress["stage"], distress["probabilities"])
+            emotion_backend = "hybrid_lexicon_tfidf"
 
     emotions_pct = _normalize_percentages(raw_emotions)
     dominant = max(EMOTION_ORDER, key=lambda k: emotions_pct[k])
@@ -483,6 +504,7 @@ def analyze_text(
         "emotions": emotions_pct,
         "emotion_breakdown": sorted_breakdown,
         "emotion_backend": emotion_backend,
+        "multilingual": ml_out,
         "intensity": intensity,
         "distress": distress,
         "safety": safety.to_dict(),

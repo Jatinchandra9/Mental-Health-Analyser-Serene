@@ -28,7 +28,7 @@ class Phase9TestMatrix(unittest.TestCase):
         rate_limiter.reset()
         self.client = self.app.test_client()
 
-    def _signup_user(self, client, name, email, password="SecurePass9!"):
+    def _signup_user(self, client, name, email, password="SecurePass99!"):
         return client.post(
             "/signup",
             data={
@@ -49,7 +49,7 @@ class Phase9TestMatrix(unittest.TestCase):
 
         login = self.client.post(
             "/login",
-            data={"email": email, "password": "SecurePass9!"},
+            data={"email": email, "password": "SecurePass99!"},
             follow_redirects=False,
         )
         self.assertEqual(login.status_code, 302)

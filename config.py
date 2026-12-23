@@ -15,11 +15,30 @@ except ImportError:
     pass
 
 
+def _load_or_create_dev_secret_key(instance_dir: Path) -> str:
+    """Persist local dev SECRET_KEY across reloads/restarts so sessions stay signed."""
+    key_path = instance_dir / ".secret_key"
+    try:
+        if key_path.exists():
+            existing = key_path.read_text(encoding="utf-8").strip()
+            if len(existing) >= 32:
+                return existing
+        instance_dir.mkdir(parents=True, exist_ok=True)
+        generated = secrets.token_hex(32)
+        key_path.write_text(generated, encoding="utf-8")
+        try:
+            os.chmod(key_path, 0o600)
+        except OSError:
+            pass
+        return generated
+    except OSError:
+        return secrets.token_hex(32)
+
+
 class Config:
     """Base application configuration."""
 
     APP_NAME = os.getenv("APP_NAME", "Serene")
-    SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
     DEBUG = False
     TESTING = False
     CSRF_ENABLED = os.getenv("CSRF_ENABLED", "1") == "1"
@@ -31,6 +50,7 @@ class Config:
     MODELS_DIR = BASE_DIR / "models"
     DATA_DIR = BASE_DIR / "data"
     INSTANCE_DIR = BASE_DIR / "instance"
+    SECRET_KEY = os.getenv("SECRET_KEY") or _load_or_create_dev_secret_key(INSTANCE_DIR)
 
     DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(INSTANCE_DIR / "mindstage.db")))
     DATABASE_URL = os.getenv("DATABASE_URL", "")
@@ -40,9 +60,19 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "0") == "1"
+    FORCE_HTTPS = os.getenv("FORCE_HTTPS", "0") == "1"
+    TRUST_PROXY_HEADERS = os.getenv("TRUST_PROXY_HEADERS", "0") == "1"
     PERMANENT_SESSION_LIFETIME = timedelta(days=int(os.getenv("REMEMBER_ME_DAYS", "30")))
     SESSION_IDLE_MINUTES = int(os.getenv("SESSION_IDLE_MINUTES", "60"))
     ENABLE_HSTS = os.getenv("ENABLE_HSTS", "0") == "1" or SESSION_COOKIE_SECURE
+
+    # Google OAuth 2.0 / OpenID Connect (set via environment variables)
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
+    GOOGLE_ALLOWED_REDIRECT_URIS = [
+        u.strip() for u in os.getenv("GOOGLE_ALLOWED_REDIRECT_URIS", "").split(",") if u.strip()
+    ]
 
     AI_PERSONALITIES = [
         {
@@ -92,13 +122,19 @@ class TestingConfig(Config):
     SECRET_KEY = "test-secret-key"
     CSRF_ENABLED = False
     RATE_LIMIT_ENABLED = True
+    FORCE_HTTPS = False
+    SESSION_COOKIE_SECURE = False
+    ENABLE_HSTS = False
 
 
 class ProductionConfig(Config):
-    """Production settings (requires SECRET_KEY in environment)."""
+    """Production settings (requires SECRET_KEY in environment; enforces HTTPS & Secure cookies)."""
 
     DEBUG = False
-    PREFERRED_URL_SCHEME = os.getenv("PREFERRED_URL_SCHEME", "https")
+    PREFERRED_URL_SCHEME = "https"
+    FORCE_HTTPS = os.getenv("ALLOW_INSECURE_HTTP", "0") != "1"
+    SESSION_COOKIE_SECURE = os.getenv("ALLOW_INSECURE_HTTP", "0") != "1"
+    ENABLE_HSTS = os.getenv("ALLOW_INSECURE_HTTP", "0") != "1"
     SECRET_KEY = os.getenv("SECRET_KEY", "")
 
 

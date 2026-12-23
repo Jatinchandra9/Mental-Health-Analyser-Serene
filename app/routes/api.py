@@ -9,6 +9,8 @@ from flask import Blueprint, Response, current_app, g, jsonify, request, session
 
 from app.ai import (
     EMOTION_ORDER,
+    analyze_full_conversation,
+    analyze_hinglish_context,
     analyze_text,
     apply_feedback_learning,
     apply_user_message_learning,
@@ -16,11 +18,10 @@ from app.ai import (
     build_friendly_checkin,
     build_personal_dashboard_insights,
     build_system_prompt,
-    call_local_llm,
     check_local_llm,
     classify_reply_style,
+    detect_language,
     detect_weak_reply_signal,
-    generate_empathetic_reply,
     generate_stream,
     get_dass_questions_payload,
     predict_chat_stage,
@@ -32,6 +33,9 @@ from app.ai import (
     summarize_conversation,
     understand_emotions,
 )
+from app.ai.llm_client import stream_reply_chunks
+from conversational_ai.dialogue_manager import run_conversational_turn
+from multilingual_ml.predict_emotion import analyze_emotion
 from app.database import (
     count_user_learning_logs,
     create_conversation,
@@ -43,6 +47,7 @@ from app.database import (
     delete_analysis,
     delete_conversation,
     delete_conversation_memory,
+    delete_conversation_report,
     delete_journal_entry,
     delete_last_assistant_message,
     delete_mood_log,
@@ -50,6 +55,7 @@ from app.database import (
     get_approved_memories,
     get_conversation,
     get_conversation_messages,
+    get_conversation_report,
     get_last_learning_log,
     get_latest_learning_job_run,
     get_learned_preferences,
@@ -59,6 +65,7 @@ from app.database import (
     get_user_memory,
     get_user_preferences,
     list_conversation_memories,
+    list_conversation_reports,
     list_conversations,
     list_global_response_guidance,
     list_journal_entries,
@@ -72,22 +79,17 @@ from app.database import (
     save_analysis,
     save_assessment,
     save_chat_message,
+    save_conversation_report,
     save_learned_preferences,
     save_user_memory,
     save_user_preferences,
     set_learning_enabled,
     update_conversation_memory,
+    update_conversation_report,
     update_journal_entry,
     upsert_pending_conversation_summary,
 )
 
-from app.ai.safety import (
-    CLARIFY_SAFETY_TEXT,
-    HELPLINE_TEXT,
-    IMMEDIATE_DANGER_TEXT,
-    MEDICATION_REFUSAL_TEXT,
-    is_crisis,
-)
 from app.security import rate_limiter, validate_llm_endpoint
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -153,6 +155,8 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
     load user memory/prefs -> local ML prediction -> save user message & analysis.
     """
     raw_message = data.get("message")
+    if (err := _session_auth_error()) is not None:
+        return None, err
     if not isinstance(raw_message, str):
         return None, (jsonify({"error": "Message must be a text string."}), 400)
     message = raw_message.strip()
@@ -185,9 +189,11 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
     ai_personality = "empathetic"
     memory_summary = ""
     relevant_memories: list[dict] = []
+    store_sensitive = True
     if user_id is not None:
-        prefs = get_user_preferences(user_id)
+        prefs = getattr(g, "user_preferences", None) or get_user_preferences(user_id)
         ai_personality = prefs["ai_personality"]
+        store_sensitive = bool(prefs["settings"].get("store_sensitive_chat_details", True))
         if not llm_endpoint:
             llm_endpoint = prefs["settings"].get("llm_endpoint", "")
         if not llm_model:
@@ -229,21 +235,33 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
     else:
         prediction = predict_chat_stage(message, model_key, reg)
         try:
-            emotion_report = analyze_text(message, reg, model_key=model_key)
+            emotion_report = analyze_text(
+                message, reg, model_key=model_key, safety=safety, distress=prediction
+            )
         except Exception:
             emotion_report = None
 
-    # Load recent conversation history from SQLite BEFORE persisting current turn
+    # Load full conversation history from SQLite BEFORE persisting current turn
     existing_msgs = get_conversation_messages(conv["id"])
     if regenerate and existing_msgs and existing_msgs[-1]["role"] == "assistant":
         delete_last_assistant_message(conv["id"])
         existing_msgs = existing_msgs[:-1]
-    recent_history = [
+    full_history = [
         {"role": m["role"], "content": m["content"]}
-        for m in existing_msgs[-10:]
+        for m in existing_msgs
     ]
+    recent_history = full_history[-20:]
 
+    # Language & Hinglish context analysis (preserves original message untouched!)
+    user_language = detect_language(message)
+    hinglish_info = None if safety.is_crisis else analyze_hinglish_context(message)
     understanding = None if safety.is_crisis else understand_emotions(message, history=recent_history)
+    emotion_analysis = analyze_emotion(
+        message,
+        conversation_context=recent_history,
+        safety=safety,
+        hinglish_info=hinglish_info,
+    )
     checkin = build_friendly_checkin(
         prediction=prediction,
         safety_level=safety.level,
@@ -252,8 +270,29 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
         is_clarify=safety.is_clarify,
         emotion_report=emotion_report,
         understanding=understanding,
+        hinglish_info=hinglish_info,
         user_text=message,
     )
+    # Never surface "Unclear" when our dedicated multilingual analyzer clearly identifies emotion!
+    if (
+        not safety.is_crisis
+        and not safety.is_clarify
+        and not emotion_analysis.get("is_uncertain")
+        and str(checkin.get("emotion", "")).lower().startswith("unclear")
+        and emotion_analysis.get("primary_emotion") not in (None, "Neutral", "Unclear")
+    ):
+        prim_e = emotion_analysis["primary_emotion"]
+        sec_e = emotion_analysis.get("secondary_emotions") or []
+        combo = f"{prim_e} and {sec_e[0]}" if sec_e else prim_e
+        checkin["emotion"] = combo
+        checkin["feeling"] = combo
+        checkin["state_label"] = prim_e
+        checkin["intensity"] = emotion_analysis["intensity"]
+        checkin["summary"] = emotion_analysis["emotional_context"]
+        checkin["meaning"] = prim_e
+        checkin["details"]["main_emotion"] = prim_e
+        checkin["details"]["other_emotions"] = sec_e
+        checkin["details"]["estimated_intensity"] = emotion_analysis["intensity"]
 
     user_msg_record = None
     if not regenerate:
@@ -263,19 +302,24 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
             role="user",
             content=message,
         )
-        # Avoid storing raw crisis text or numerical suicide predictions in analyses
-        analysis_text = "[sensitive text not retained]" if safety.is_crisis else message
+        # Avoid storing raw crisis text or unwanted sensitive details in analyses
+        if safety.is_crisis:
+            analysis_text = "[sensitive text not retained]"
+        elif not store_sensitive:
+            analysis_text = "[sensitive chat wording omitted per privacy setting]"
+        else:
+            analysis_text = message
         analysis_report = (
             "Immediate support resources shown (numeric scoring suppressed)."
             if safety.is_crisis
-            else f"Emotional Check-In: {checkin['state_label']} — {checkin['meaning']}"
+            else f"Emotional reflection: {checkin['state_label']} — {checkin['meaning']}"
         )
         save_analysis(
             user_id=user_id,
             source_type="chat",
             text=analysis_text,
             emotions={"stage": prediction["stage"], "safety_level": safety.level},
-            scores={} if safety.is_crisis else (prediction["probabilities"] or {}),
+            scores={} if (safety.is_crisis or not store_sensitive) else (prediction["probabilities"] or {}),
             report=analysis_report,
             show_helpline=safety.is_crisis or safety.level == "elevated",
         )
@@ -317,6 +361,7 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
     return {
         "user_id": user_id,
         "guest_key": guest_key,
+        "language": user_language,
         "session_id": chat_session_id,
         "learning_enabled": learning_enabled,
         "weak_signal": weak_signal,
@@ -324,10 +369,12 @@ def _prepare_chat_pipeline(data: dict) -> tuple[dict | None, tuple[Response, int
         "style_hints": style_hints,
         "conversation": conv,
         "message": message,
+        "full_history": full_history,
         "recent_history": recent_history,
         "safety": safety,
         "prediction": prediction,
         "checkin": checkin,
+        "emotion_analysis": emotion_analysis,
         "ai_personality": ai_personality,
         "memory_summary": memory_summary,
         "relevant_memories": relevant_memories,
@@ -365,6 +412,7 @@ def api_analyze():
         return jsonify({"error": f"Text is too long (max {MAX_MESSAGE_LENGTH} characters)."}), 400
 
     report = analyze_text(text, reg, model_key=model_key)
+    report["structured_emotion"] = analyze_emotion(text)
     user_id, _guest_key = _owner_identity()
     save_text = bool(data.get("save_text", True))
     should_redact = (not save_text) or report["safety"]["is_crisis"]
@@ -485,16 +533,47 @@ def api_metrics():
     return jsonify(reg.metrics)
 
 
+def _session_auth_error():
+    """Return 401 when an authenticated page/session expired so frontend never hits misleading 404s."""
+    if getattr(g, "session_expired", False) or (
+        g.user is None and request.headers.get("X-Authenticated-Client") == "1"
+    ):
+        return (
+            jsonify(
+                {
+                    "error": "Your session expired due to inactivity. Please sign in again.",
+                    "auth_required": True,
+                }
+            ),
+            401,
+        )
+    return None
+
+
+@api_bp.route("/session", methods=["GET"])
+def api_session_status():
+    return jsonify(
+        {
+            "authenticated": g.user is not None,
+            "expired": bool(getattr(g, "session_expired", False)),
+        }
+    )
+
+
 # --- Conversations ---
 
 @api_bp.route("/conversations", methods=["GET"])
 def api_list_conversations():
+    if (err := _session_auth_error()) is not None:
+        return err
     user_id, guest_key = _owner_identity()
     return jsonify({"conversations": list_conversations(user_id=user_id, guest_key=guest_key)})
 
 
 @api_bp.route("/conversations", methods=["POST"])
 def api_create_conversation():
+    if (err := _session_auth_error()) is not None:
+        return err
     user_id, guest_key = _owner_identity()
     data = _json_dict()
     title = str(data.get("title", "New conversation")).strip() or "New conversation"
@@ -504,6 +583,8 @@ def api_create_conversation():
 
 @api_bp.route("/conversations", methods=["DELETE"])
 def api_delete_all_conversations():
+    if (err := _session_auth_error()) is not None:
+        return err
     user_id, guest_key = _owner_identity()
     removed = delete_all_conversations(user_id=user_id, guest_key=guest_key)
     return jsonify({"deleted": True, "count": removed})
@@ -511,6 +592,8 @@ def api_delete_all_conversations():
 
 @api_bp.route("/conversations/<int:conversation_id>", methods=["GET"])
 def api_get_conversation(conversation_id: int):
+    if (err := _session_auth_error()) is not None:
+        return err
     user_id, guest_key = _owner_identity()
     conv = get_conversation(conversation_id, user_id=user_id, guest_key=guest_key)
     if conv is None:
@@ -530,17 +613,21 @@ def api_get_conversation(conversation_id: int):
             und = None
             if not is_c and last_user_text:
                 und = understand_emotions(last_user_text, history=prior_history[:-1])
+                hl_rep = analyze_hinglish_context(last_user_text)
                 if reg is not None:
                     try:
-                        emo_rep = analyze_text(last_user_text, reg, model_key="rf")
+                        emo_rep = analyze_text(last_user_text, reg, model_key="rf", distress=pred)
                     except Exception:
                         emo_rep = None
+            else:
+                hl_rep = None
             m["checkin"] = build_friendly_checkin(
                 prediction=pred,
                 safety_level="crisis" if is_c else "safe",
                 crisis=is_c,
                 emotion_report=emo_rep,
                 understanding=und,
+                hinglish_info=hl_rep,
                 user_text=last_user_text,
             )
     return jsonify({"conversation": conv, "messages": messages})
@@ -548,6 +635,8 @@ def api_get_conversation(conversation_id: int):
 
 @api_bp.route("/conversations/<int:conversation_id>", methods=["PATCH"])
 def api_rename_conversation(conversation_id: int):
+    if (err := _session_auth_error()) is not None:
+        return err
     user_id, guest_key = _owner_identity()
     data = _json_dict()
     title = str(data.get("title", "")).strip()
@@ -561,6 +650,8 @@ def api_rename_conversation(conversation_id: int):
 
 @api_bp.route("/conversations/<int:conversation_id>", methods=["DELETE"])
 def api_delete_conversation(conversation_id: int):
+    if (err := _session_auth_error()) is not None:
+        return err
     user_id, guest_key = _owner_identity()
     if not delete_conversation(conversation_id, user_id=user_id, guest_key=guest_key):
         return jsonify({"error": "Conversation not found."}), 404
@@ -587,12 +678,37 @@ def api_chat_stream():
         collected: list[str] = []
         completed = False
 
+        rag_sources: list[dict] = []
+        turn_result: dict | None = None
+        if not ctx["llm_endpoint"] or safety.is_crisis or safety.is_clarify or safety.is_medication_request:
+            allow_qwen3 = (not current_app.config.get("TESTING")) or bool(current_app.config.get("USE_LOCAL_QWEN3", False))
+            turn_result = run_conversational_turn(
+                user_msg=ctx["message"],
+                history=ctx["full_history"],
+                stage=prediction["stage"],
+                confidence=prediction["confidence"],
+                safety=safety,
+                emotion_analysis=ctx["emotion_analysis"],
+                ai_personality=ctx["ai_personality"],
+                memory_summary=ctx["memory_summary"],
+                relevant_memories=ctx["relevant_memories"],
+                analysis_context=ctx["analysis_context"],
+                adaptive_guidance=ctx["adaptive_guidance"],
+                style_hints=ctx["style_hints"],
+                allow_local_qwen3=allow_qwen3,
+                conversation=conv,
+                registry=_registry(),
+            )
+            rag_sources = turn_result.get("rag_sources", [])
+
         yield _sse_event(
             "meta",
             {
                 "conversation": conv,
                 "prediction": prediction,
                 "checkin": ctx["checkin"],
+                "emotion_analysis": ctx["emotion_analysis"],
+                "rag_sources": rag_sources,
                 "safety": safety.to_dict(),
                 "memories_used": len(ctx["relevant_memories"]),
                 "user_message": ctx["user_message"],
@@ -600,28 +716,35 @@ def api_chat_stream():
         )
 
         try:
-            for evt_type, val in generate_stream(
-                endpoint=ctx["llm_endpoint"],
-                model_name=ctx["llm_model"],
-                history=ctx["recent_history"],
-                user_msg=ctx["message"],
-                stage=prediction["stage"],
-                confidence=prediction["confidence"],
-                safety=safety,
-                ai_personality=ctx["ai_personality"],
-                memory_summary=ctx["memory_summary"],
-                relevant_memories=ctx["relevant_memories"],
-                analysis_context=ctx["analysis_context"],
-                adaptive_guidance=ctx["adaptive_guidance"],
-                style_hints=ctx["style_hints"],
-                delay_seconds=delay_seconds,
-            ):
-                if evt_type == "engine":
-                    engine_used = val
-                    yield _sse_event("engine", {"engine": engine_used})
-                elif evt_type == "token":
-                    collected.append(val)
-                    yield _sse_event("token", {"delta": val})
+            if turn_result is not None:
+                engine_used = turn_result["engine"]
+                yield _sse_event("engine", {"engine": engine_used})
+                for chunk in stream_reply_chunks(turn_result["reply"], delay_seconds=delay_seconds):
+                    collected.append(chunk)
+                    yield _sse_event("token", {"delta": chunk})
+            else:
+                for evt_type, val in generate_stream(
+                    endpoint=ctx["llm_endpoint"],
+                    model_name=ctx["llm_model"],
+                    history=ctx["recent_history"],
+                    user_msg=ctx["message"],
+                    stage=prediction["stage"],
+                    confidence=prediction["confidence"],
+                    safety=safety,
+                    ai_personality=ctx["ai_personality"],
+                    memory_summary=ctx["memory_summary"],
+                    relevant_memories=ctx["relevant_memories"],
+                    analysis_context=ctx["analysis_context"],
+                    adaptive_guidance=ctx["adaptive_guidance"],
+                    style_hints=ctx["style_hints"],
+                    delay_seconds=delay_seconds,
+                ):
+                    if evt_type == "engine":
+                        engine_used = val
+                        yield _sse_event("engine", {"engine": engine_used})
+                    elif evt_type == "token":
+                        collected.append(val)
+                        yield _sse_event("token", {"delta": val})
             completed = True
         finally:
             raw_text = "".join(collected).strip()
@@ -637,7 +760,7 @@ def api_chat_stream():
                     probabilities=prediction["probabilities"],
                     model_used=prediction["model_used"],
                     crisis_detected=safety.is_crisis,
-                    llm_used=(engine_used == "ollama_local"),
+                    llm_used=(engine_used in ("ollama_local", "qwen3_lora_local")),
                 )
                 if (
                     ctx["user_id"] is not None
@@ -666,7 +789,9 @@ def api_chat_stream():
                         {
                             "reply": final_text,
                             "engine": engine_used,
-                            "llm_used": (engine_used == "ollama_local"),
+                            "user_need": (turn_result or {}).get("user_need"),
+                            "conversation_insight": (turn_result or {}).get("conversation_insight"),
+                            "llm_used": (engine_used in ("ollama_local", "qwen3_lora_local")),
                             "safety": safety.to_dict(),
                             "conversation": refreshed,
                             "assistant_message": assistant_msg,
@@ -696,52 +821,28 @@ def api_chat():
     prediction = ctx["prediction"]
     safety = ctx["safety"]
 
-    engine_used = (
-        "safety_guard"
-        if (safety.is_crisis or safety.is_clarify or safety.is_medication_request)
-        else "hybrid_builtin"
+    allow_qwen3 = (not current_app.config.get("TESTING")) or bool(current_app.config.get("USE_LOCAL_QWEN3", False))
+    turn = run_conversational_turn(
+        user_msg=ctx["message"],
+        history=ctx["full_history"],
+        stage=prediction["stage"],
+        confidence=prediction["confidence"],
+        safety=safety,
+        emotion_analysis=ctx["emotion_analysis"],
+        ai_personality=ctx["ai_personality"],
+        memory_summary=ctx["memory_summary"],
+        relevant_memories=ctx["relevant_memories"],
+        analysis_context=ctx["analysis_context"],
+        adaptive_guidance=ctx["adaptive_guidance"],
+        style_hints=ctx["style_hints"],
+        llm_endpoint=ctx["llm_endpoint"],
+        llm_model=ctx["llm_model"],
+        allow_local_qwen3=allow_qwen3,
+        conversation=conv,
+        registry=_registry(),
     )
-    reply = None
-    if safety.is_crisis:
-        reply = IMMEDIATE_DANGER_TEXT if safety.is_imminent else HELPLINE_TEXT
-    elif safety.is_clarify:
-        reply = CLARIFY_SAFETY_TEXT
-    elif safety.is_medication_request:
-        reply = MEDICATION_REFUSAL_TEXT
-    elif ctx["llm_endpoint"]:
-        reply = call_local_llm(
-            ctx["llm_endpoint"],
-            ctx["llm_model"],
-            ctx["recent_history"],
-            ctx["message"],
-            prediction["stage"],
-            ai_personality=ctx["ai_personality"],
-            memory_summary=ctx["memory_summary"],
-            relevant_memories=ctx["relevant_memories"],
-            safety_level=safety.level,
-            analysis_context=ctx["analysis_context"],
-            adaptive_guidance=ctx["adaptive_guidance"],
-        )
-        if reply:
-            engine_used = "ollama_local"
-
-    if not reply:
-        reply = generate_empathetic_reply(
-            ctx["message"],
-            prediction["stage"],
-            prediction["confidence"],
-            safety.is_crisis,
-            ai_personality=ctx["ai_personality"],
-            memory_summary=ctx["memory_summary"],
-            relevant_memories=ctx["relevant_memories"],
-            history=ctx["recent_history"],
-            safety_level=safety.level,
-            analysis_context=ctx["analysis_context"],
-            is_medication_request=safety.is_medication_request,
-            style_hints=ctx["style_hints"],
-        )
-
-    reply = sanitize_output(reply)
+    reply = sanitize_output(turn["reply"])
+    engine_used = turn["engine"]
     assistant_msg_record = save_chat_message(
         conversation_id=conv["id"],
         user_id=ctx["user_id"],
@@ -752,7 +853,7 @@ def api_chat():
         probabilities=prediction["probabilities"],
         model_used=prediction["model_used"],
         crisis_detected=safety.is_crisis,
-        llm_used=(engine_used == "ollama_local"),
+        llm_used=(engine_used in ("ollama_local", "qwen3_lora_local")),
     )
     if (
         ctx["user_id"] is not None
@@ -778,8 +879,13 @@ def api_chat():
 
     return jsonify({
         "reply": reply,
+        "language": ctx["language"],
         "prediction": prediction,
         "checkin": ctx["checkin"],
+        "emotion_analysis": ctx["emotion_analysis"],
+        "rag_sources": turn.get("rag_sources", []),
+        "user_need": turn.get("user_need"),
+        "conversation_insight": turn.get("conversation_insight"),
         "safety": safety.to_dict(),
         "engine": engine_used,
         "memories_used": len(ctx["relevant_memories"]),
@@ -1206,3 +1312,102 @@ def api_learning_toggle():
     enabled = bool(data.get("learning_enabled", True))
     saved = set_learning_enabled(g.user["id"], enabled)
     return jsonify({"learned": saved})
+
+
+# --- Private Mental Health Insights / Conversation Reports ---
+
+@api_bp.route("/insights/conversations", methods=["GET"])
+def api_insights_conversations():
+    """List user's conversations annotated with saved private report IDs."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required.", "auth_required": True}), 401
+    uid = g.user["id"]
+    convs = list_conversations(user_id=uid, guest_key=None, limit=50)
+    reports = list_conversation_reports(uid, limit=100)
+    report_by_conv = {r.get("conversation_id"): r["id"] for r in reports if r.get("conversation_id")}
+    for c in convs:
+        c["report_id"] = report_by_conv.get(c["id"])
+    return jsonify({"conversations": convs, "reports": reports})
+
+
+@api_bp.route("/insights/conversations/<int:conversation_id>/analyze", methods=["POST"])
+def api_analyze_conversation_insight(conversation_id: int):
+    """Analyze a full user-owned conversation and optionally save a private insights report."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required.", "auth_required": True}), 401
+    uid = g.user["id"]
+    conv = get_conversation(conversation_id, user_id=uid, guest_key=None)
+    if conv is None:
+        return jsonify({"error": "Conversation not found."}), 404
+
+    msgs = get_conversation_messages(conversation_id)
+    data = _json_dict()
+    prefs = getattr(g, "user_preferences", None) or get_user_preferences(uid)
+    default_retain = bool(prefs["settings"].get("store_sensitive_chat_details", True))
+    include_risk = bool(data.get("include_risk", False))
+    retain_sensitive = bool(data.get("retain_sensitive", default_retain))
+    save_report_flag = bool(data.get("save_report", True))
+    user_notes = str(data.get("user_notes", "") or "")
+
+    insight = analyze_full_conversation(
+        conv,
+        msgs,
+        include_risk_assessment=include_risk,
+        registry=_registry(),
+        retain_sensitive=retain_sensitive,
+    )
+    saved = None
+    if save_report_flag:
+        saved = save_conversation_report(
+            uid,
+            insight,
+            user_notes=user_notes,
+            retain_sensitive=retain_sensitive,
+        )
+    return jsonify({"insight": insight, "report": saved})
+
+
+@api_bp.route("/insights/reports", methods=["GET"])
+def api_list_insight_reports():
+    """Return all private Mental Health Insights reports owned strictly by g.user."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required.", "auth_required": True}), 401
+    return jsonify({"reports": list_conversation_reports(g.user["id"])})
+
+
+@api_bp.route("/insights/reports/<int:report_id>", methods=["GET", "PATCH", "DELETE"])
+def api_manage_insight_report(report_id: int):
+    """View, update notes/risk assessment on, or delete one user-owned private report."""
+    if g.user is None:
+        return jsonify({"error": "Authentication required.", "auth_required": True}), 401
+    uid = g.user["id"]
+    report = get_conversation_report(report_id, uid)
+    if report is None:
+        return jsonify({"error": "Insight report not found."}), 404
+
+    if request.method == "DELETE":
+        delete_conversation_report(report_id, uid)
+        return jsonify({"deleted": True, "id": report_id})
+
+    if request.method == "GET":
+        return jsonify({"report": report})
+
+    data = _json_dict()
+    user_notes = data.get("user_notes")
+    retain_sensitive = data.get("retain_sensitive")
+    next_risk = None
+    if data.get("include_risk") and report.get("conversation_id"):
+        conv = get_conversation(int(report["conversation_id"]), user_id=uid, guest_key=None)
+        if conv is not None:
+            msgs = get_conversation_messages(conv["id"])
+            fresh = analyze_full_conversation(conv, msgs, include_risk_assessment=True, registry=_registry())
+            next_risk = fresh.get("risk_assessment") or {}
+
+    updated = update_conversation_report(
+        report_id,
+        uid,
+        user_notes=str(user_notes) if user_notes is not None else None,
+        risk_assessment=next_risk,
+        retain_sensitive=bool(retain_sensitive) if retain_sensitive is not None else None,
+    )
+    return jsonify({"report": updated})

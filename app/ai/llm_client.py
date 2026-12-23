@@ -10,17 +10,18 @@ import urllib.request
 from typing import Iterator
 
 from app.ai.emotional_understanding import understand_emotions
+from app.ai.hinglish_nlp import analyze_hinglish_context, detect_language, generate_hinglish_reply
 from app.ai.memory_engine import build_memory_recall_question
 from app.ai.prompts import build_system_prompt
 from app.ai.safety import (
-    CLARIFY_SAFETY_TEXT,
     HELPLINE_TEXT,
-    IMMEDIATE_DANGER_TEXT,
     MEDICATION_REFUSAL_TEXT,
     SafetyResult,
+    get_safety_response,
     sanitize_output,
 )
 from app.security import validate_llm_endpoint
+from multilingual_ml.hinglish_normalizer import detect_language_detailed
 
 
 def _chat_completions_url(endpoint: str) -> str:
@@ -98,6 +99,7 @@ def stream_local_llm(
     ok, reason = validate_llm_endpoint(endpoint)
     if not ok:
         raise ValueError(reason)
+    lang_meta = detect_language_detailed(user_msg)
     system_prompt = build_system_prompt(
         stage=stage,
         ai_personality=ai_personality,
@@ -106,6 +108,8 @@ def stream_local_llm(
         safety_level=safety_level,
         analysis_context=analysis_context,
         adaptive_guidance=adaptive_guidance,
+        user_language=lang_meta.get("language", "english"),
+        mix_style=lang_meta.get("mix_style", ""),
     )
     payload = json.dumps({
         "model": model_name or "llama3.2",
@@ -216,6 +220,8 @@ def generate_empathetic_reply(
     analysis_context: str = "",
     is_medication_request: bool = False,
     style_hints: dict | None = None,
+    context_digest: dict | None = None,
+    user_need: str = "empathy_and_support",
 ) -> str:
     """Context-aware, non-judgmental fallback reply adhering to all system prompt rules."""
     if crisis or safety_level == "crisis":
@@ -224,7 +230,22 @@ def generate_empathetic_reply(
     if is_medication_request:
         return MEDICATION_REFUSAL_TEXT
 
+    history = history or []
+    lang_info = detect_language_detailed(user_msg)
+    lang = lang_info.get("chat_language", "english")
     if analysis_context and analysis_context.strip():
+        if lang == "hinglish":
+            return sanitize_output(
+                "Chalo is **Emotional Analysis** ko ek saath calmly dekhte hain — yaad rakhna, yeh sirf likhe hue text par ek AI reflection hai, medical diagnosis nahi.\n\n"
+                f"**Jo signals mile:** {analysis_context.strip()}\n\n"
+                "Tumhe ismein se kaunsa part apni real feeling ke sabse close laga — ya kuch alag feel ho raha hai?"
+            )
+        if lang == "hindi":
+            return sanitize_output(
+                "आइए इस **भावनात्मक विश्लेषण** को शांति से समझते हैं — यह केवल आपके संदेश पर आधारित एक AI अनुमान है, कोई मेडिकल जांच नहीं।\n\n"
+                f"**मुख्य संकेत:** {analysis_context.strip()}\n\n"
+                "इसमें से कौन-सी बात आपको अपनी असली भावना के सबसे करीब लगी?"
+            )
         return sanitize_output(
             "Let's look at that **Emotional Analysis** gently together—remember, it only reflects "
             "wording signals in that single piece of text, not a diagnosis or your whole experience.\n\n"
@@ -238,13 +259,43 @@ def generate_empathetic_reply(
 
     recall_q = build_memory_recall_question(user_msg, relevant_memories or [])
     if recall_q:
+        if lang == "hinglish":
+            return sanitize_output(
+                "Lag raha hai abhi mann par kaafi load hai. Agar pehle wali situation abhi bhi bother kar rahi hai ya koi nayi baat hai, toh aaram se share kar sakte ho.\n\n"
+                "Abhi sabse zyada kis cheez ka tension lag raha hai?"
+            )
+        if lang == "hindi":
+            return sanitize_output(
+                "लग रहा है अभी मन पर काफी दबाव है। अगर पुरानी बात अभी भी परेशान कर रही है या कुछ नया हुआ है, तो आराम से बता सकते हैं।\n\n"
+                "अभी सबसे ज़्यादा किस बात की चिंता सता रही है?"
+            )
         return sanitize_output(
             f"I'm sorry you're feeling weighed down right now. **{recall_q}**\n\n"
             "We can take it one small, manageable step at a time—whether that's a brief breathing reset "
             "or simply talking through what's coming up for you."
         )
 
-    history = history or []
+    hl_info = analyze_hinglish_context(user_msg)
+    if lang in ("hinglish", "hindi"):
+        hl_reply = generate_hinglish_reply(
+            user_msg,
+            language=lang,
+            mix_style=lang_info.get("mix_style", ""),
+            history=history,
+            analysis=hl_info,
+            ai_personality=ai_personality,
+            safety_level=safety_level or "safe",
+            memory_summary=memory_summary,
+            style_hints=style_hints,
+            context_digest=context_digest,
+            user_need=user_need,
+        )
+        if hl_reply:
+            return sanitize_output(hl_reply)
+
+    if user_need == "ending_conversation":
+        return sanitize_output("Take care of yourself—I'm right here whenever you want to check back in.")
+
     understanding = understand_emotions(user_msg, history=history)
     low_clean = user_msg.lower().strip()
 
@@ -413,16 +464,11 @@ def generate_stream(
     - Else if endpoint configured: tries real Ollama/OpenAI-compatible SSE stream first.
     - Else (or if endpoint unreachable): streams upgraded context-aware hybrid reply.
     """
-    if safety.is_crisis:
+    user_lang = detect_language(user_msg)
+    if safety.is_crisis or safety.is_clarify:
         yield ("engine", "safety_guard")
-        msg = IMMEDIATE_DANGER_TEXT if safety.is_imminent else HELPLINE_TEXT
+        msg = get_safety_response(safety, user_lang)
         for chunk in stream_reply_chunks(msg, delay_seconds=delay_seconds):
-            yield ("token", chunk)
-        return
-
-    if safety.is_clarify:
-        yield ("engine", "safety_guard")
-        for chunk in stream_reply_chunks(CLARIFY_SAFETY_TEXT, delay_seconds=delay_seconds):
             yield ("token", chunk)
         return
 

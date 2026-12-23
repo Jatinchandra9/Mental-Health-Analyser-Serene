@@ -13,7 +13,8 @@ DEFAULT_PREFERENCES = {
     "theme": "light",
     "settings": {
         "model": "rf",
-        "show_ml_badges": True,
+        "show_ml_badges": False,
+        "store_sensitive_chat_details": True,
         "llm_endpoint": "",
         "llm_model": "",
     },
@@ -24,28 +25,65 @@ DEFAULT_PREFERENCES = {
 # Users
 # =====================================================================
 
+def _init_user_defaults(db: sqlite3.Connection, user_id: int) -> None:
+    """Create initial user_preferences and memory rows for a newly registered user."""
+    db.execute(
+        "INSERT OR IGNORE INTO user_preferences (user_id, ai_personality, theme, settings_json) VALUES (?, ?, ?, ?)",
+        (
+            user_id,
+            DEFAULT_PREFERENCES["ai_personality"],
+            DEFAULT_PREFERENCES["theme"],
+            json.dumps(DEFAULT_PREFERENCES["settings"]),
+        ),
+    )
+    db.execute(
+        "INSERT OR IGNORE INTO memory (user_id, memory_summary) VALUES (?, ?)",
+        (user_id, ""),
+    )
+
+
 def create_user(name: str, email: str, password_hash: str) -> dict[str, Any] | None:
     """Create a user plus default preferences and empty memory row."""
     db = get_db()
     try:
         cursor = db.execute(
-            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            "INSERT INTO users (name, email, password_hash, auth_provider) VALUES (?, ?, ?, 'local')",
             (name.strip(), email.strip().lower(), password_hash),
         )
         user_id = int(cursor.lastrowid)
-        db.execute(
-            "INSERT OR IGNORE INTO user_preferences (user_id, ai_personality, theme, settings_json) VALUES (?, ?, ?, ?)",
+        _init_user_defaults(db, user_id)
+        db.commit()
+    except sqlite3.IntegrityError:
+        return None
+    return get_user_by_id(user_id)
+
+
+def create_google_user(
+    name: str,
+    email: str,
+    google_sub: str,
+    *,
+    avatar_url: str = "",
+    email_verified: bool = True,
+) -> dict[str, Any] | None:
+    """Create a new Google-authenticated user without storing a password."""
+    db = get_db()
+    try:
+        cursor = db.execute(
+            """
+            INSERT INTO users (name, email, password_hash, auth_provider, google_sub, email_verified, avatar_url)
+            VALUES (?, ?, '', 'google', ?, ?, ?)
+            """,
             (
-                user_id,
-                DEFAULT_PREFERENCES["ai_personality"],
-                DEFAULT_PREFERENCES["theme"],
-                json.dumps(DEFAULT_PREFERENCES["settings"]),
+                name.strip(),
+                email.strip().lower(),
+                google_sub.strip(),
+                1 if email_verified else 0,
+                avatar_url.strip(),
             ),
         )
-        db.execute(
-            "INSERT OR IGNORE INTO memory (user_id, memory_summary) VALUES (?, ?)",
-            (user_id, ""),
-        )
+        user_id = int(cursor.lastrowid)
+        _init_user_defaults(db, user_id)
         db.commit()
     except sqlite3.IntegrityError:
         return None
@@ -55,8 +93,28 @@ def create_user(name: str, email: str, password_hash: str) -> dict[str, Any] | N
 def get_user_by_email(email: str) -> dict[str, Any] | None:
     """Fetch a user by email (includes password_hash for login verification)."""
     row = get_db().execute(
-        "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ?",
+        """
+        SELECT id, name, email, password_hash, auth_provider, google_sub, email_verified, avatar_url, created_at
+        FROM users WHERE email = ?
+        """,
         (email.strip().lower(),),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def get_user_by_google_sub(google_sub: str) -> dict[str, Any] | None:
+    """Fetch a user profile by immutable Google subject identifier (sub)."""
+    clean_sub = (google_sub or "").strip()
+    if not clean_sub:
+        return None
+    row = get_db().execute(
+        """
+        SELECT id, name, email, auth_provider, google_sub, email_verified, avatar_url,
+               CASE WHEN password_hash != '' THEN 1 ELSE 0 END AS has_password,
+               created_at
+        FROM users WHERE google_sub = ?
+        """,
+        (clean_sub,),
     ).fetchone()
     return dict(row) if row else None
 
@@ -64,7 +122,12 @@ def get_user_by_email(email: str) -> dict[str, Any] | None:
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:
     """Fetch a user profile by id (never returns password_hash)."""
     row = get_db().execute(
-        "SELECT id, name, email, created_at FROM users WHERE id = ?",
+        """
+        SELECT id, name, email, auth_provider, google_sub, email_verified, avatar_url,
+               CASE WHEN password_hash != '' THEN 1 ELSE 0 END AS has_password,
+               created_at
+        FROM users WHERE id = ?
+        """,
         (user_id,),
     ).fetchone()
     return dict(row) if row else None
@@ -73,10 +136,83 @@ def get_user_by_id(user_id: int) -> dict[str, Any] | None:
 def get_user_with_password(user_id: int) -> dict[str, Any] | None:
     """Fetch a user record including password_hash for sensitive actions."""
     row = get_db().execute(
-        "SELECT id, name, email, password_hash, created_at FROM users WHERE id = ?",
+        """
+        SELECT id, name, email, password_hash, auth_provider, google_sub, email_verified, avatar_url, created_at
+        FROM users WHERE id = ?
+        """,
         (user_id,),
     ).fetchone()
     return dict(row) if row else None
+
+
+def link_google_account(
+    user_id: int,
+    google_sub: str,
+    *,
+    avatar_url: str = "",
+    email_verified: bool = True,
+) -> tuple[bool, str | None]:
+    """Safely attach a Google subject ID to an already-verified existing user."""
+    db = get_db()
+    clean_sub = (google_sub or "").strip()
+    if not clean_sub:
+        return False, "Missing Google account identifier."
+    row = db.execute("SELECT password_hash, google_sub FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None:
+        return False, "User account not found."
+    if row["google_sub"] and row["google_sub"] != clean_sub:
+        return False, "Your account is already linked to a different Google profile."
+    provider = "local+google" if row["password_hash"] else "google"
+    try:
+        db.execute(
+            """
+            UPDATE users
+            SET google_sub = ?,
+                auth_provider = ?,
+                email_verified = CASE WHEN ? THEN 1 ELSE email_verified END,
+                avatar_url = CASE WHEN ? != '' THEN ? ELSE avatar_url END
+            WHERE id = ?
+            """,
+            (clean_sub, provider, 1 if email_verified else 0, avatar_url.strip(), avatar_url.strip(), user_id),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return False, "This Google account is already linked to another user."
+    return True, None
+
+
+def unlink_google_account(user_id: int) -> tuple[bool, str | None]:
+    """Unlink Google sign-in only if the user has a local password configured."""
+    db = get_db()
+    row = db.execute("SELECT password_hash, google_sub FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None:
+        return False, "User account not found."
+    if not row["google_sub"]:
+        return False, "No Google account is linked."
+    if not row["password_hash"]:
+        return False, "Set a local password first before disconnecting Google Sign-In."
+    db.execute(
+        "UPDATE users SET google_sub = NULL, auth_provider = 'local', avatar_url = '' WHERE id = ?",
+        (user_id,),
+    )
+    db.commit()
+    return True, None
+
+
+def update_google_profile_fields(user_id: int, *, avatar_url: str = "", email_verified: bool = True) -> None:
+    """Refresh safe non-destructive OIDC metadata on returning Google login."""
+    db = get_db()
+    clean_avatar = avatar_url.strip()
+    db.execute(
+        """
+        UPDATE users
+        SET email_verified = CASE WHEN ? THEN 1 ELSE email_verified END,
+            avatar_url = CASE WHEN ? != '' THEN ? ELSE avatar_url END
+        WHERE id = ?
+        """,
+        (1 if email_verified else 0, clean_avatar, clean_avatar, user_id),
+    )
+    db.commit()
 
 
 def update_user_profile(user_id: int, name: str, email: str) -> dict[str, Any] | None:
@@ -132,6 +268,9 @@ def get_user_data_summary(user_id: int) -> dict[str, int]:
         ).fetchone()["c"],
         "conversation_memories": db.execute(
             "SELECT COUNT(*) AS c FROM conversation_memories WHERE user_id = ?", (user_id,)
+        ).fetchone()["c"],
+        "conversation_reports": db.execute(
+            "SELECT COUNT(*) AS c FROM conversation_reports WHERE user_id = ?", (user_id,)
         ).fetchone()["c"],
     }
 
@@ -614,6 +753,15 @@ def get_user_preferences(user_id: int) -> dict[str, Any]:
     }
 
 
+ALLOWED_SETTING_KEYS = {
+    "model",
+    "show_ml_badges",
+    "store_sensitive_chat_details",
+    "llm_endpoint",
+    "llm_model",
+}
+
+
 def save_user_preferences(
     user_id: int,
     *,
@@ -621,11 +769,25 @@ def save_user_preferences(
     theme: str | None = None,
     settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Upsert preferences strictly for user_id."""
+    """Upsert allowlisted preferences strictly for user_id."""
     current = get_user_preferences(user_id)
     next_personality = ai_personality if ai_personality in {"empathetic", "calm_coach", "structured", "concise"} else current["ai_personality"]
     next_theme = theme if theme in {"dark", "light"} else current["theme"]
-    next_settings = {**current["settings"], **(settings or {})}
+    filtered_settings = {
+        k: v
+        for k, v in (settings or {}).items()
+        if k in ALLOWED_SETTING_KEYS
+    }
+    if "model" in filtered_settings and filtered_settings["model"] not in ("rf", "lr"):
+        filtered_settings.pop("model")
+    if "show_ml_badges" in filtered_settings:
+        filtered_settings["show_ml_badges"] = bool(filtered_settings["show_ml_badges"])
+    if "store_sensitive_chat_details" in filtered_settings:
+        filtered_settings["store_sensitive_chat_details"] = bool(filtered_settings["store_sensitive_chat_details"])
+    for str_key in ("llm_endpoint", "llm_model"):
+        if str_key in filtered_settings:
+            filtered_settings[str_key] = str(filtered_settings[str_key] or "").strip()[:200]
+    next_settings = {**current["settings"], **filtered_settings}
 
     db = get_db()
     db.execute(
@@ -1218,3 +1380,147 @@ def get_latest_learning_job_run() -> dict[str, Any] | None:
     db = get_db()
     row = db.execute("SELECT * FROM learning_job_runs ORDER BY id DESC LIMIT 1").fetchone()
     return dict(row) if row else None
+
+
+# =====================================================================
+# Private Conversation Insights Reports
+# =====================================================================
+
+def _decode_report_row(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    for src_col, dst_key in (
+        ("emotions_json", "emotions"),
+        ("concerns_json", "concerns"),
+        ("patterns_json", "patterns"),
+        ("suggestions_json", "suggestions"),
+        ("risk_assessment_json", "risk_assessment"),
+    ):
+        raw = item.pop(src_col, "{}")
+        try:
+            item[dst_key] = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            item[dst_key] = {}
+    item["retain_sensitive"] = bool(item.get("retain_sensitive", 1))
+    return item
+
+
+def save_conversation_report(
+    user_id: int,
+    report_data: dict[str, Any],
+    *,
+    user_notes: str = "",
+    retain_sensitive: bool = True,
+) -> dict[str, Any]:
+    """Create or update a private Mental Health Insights report strictly owned by user_id."""
+    db = get_db()
+    conv_id = report_data.get("conversation_id")
+    existing = (
+        db.execute(
+            "SELECT id FROM conversation_reports WHERE user_id = ? AND conversation_id = ?",
+            (user_id, conv_id),
+        ).fetchone()
+        if conv_id is not None
+        else None
+    )
+    fields = (
+        str(report_data.get("conversation_title") or "Conversation")[:120],
+        str(report_data.get("conversation_date") or "")[:32],
+        str(report_data.get("summary") or "")[:1500],
+        json.dumps(report_data.get("emotions") or {}),
+        str(report_data.get("estimated_intensity") or "Low"),
+        json.dumps(report_data.get("concerns") or {}),
+        json.dumps(report_data.get("patterns") or {}),
+        json.dumps(report_data.get("suggestions") or {}),
+        json.dumps(report_data.get("risk_assessment") or {}),
+        str(report_data.get("limitations") or "")[:1000],
+        str(user_notes or "")[:2000],
+        1 if retain_sensitive else 0,
+    )
+    if existing is not None:
+        rid = int(existing["id"])
+        db.execute(
+            """
+            UPDATE conversation_reports
+            SET conversation_title = ?, conversation_date = ?, summary = ?,
+                emotions_json = ?, estimated_intensity = ?, concerns_json = ?,
+                patterns_json = ?, suggestions_json = ?, risk_assessment_json = ?,
+                limitations = ?, user_notes = ?, retain_sensitive = ?,
+                updated_at = datetime('now')
+            WHERE id = ? AND user_id = ?
+            """,
+            (*fields, rid, user_id),
+        )
+    else:
+        cur = db.execute(
+            """
+            INSERT INTO conversation_reports (
+                user_id, conversation_id, conversation_title, conversation_date, summary,
+                emotions_json, estimated_intensity, concerns_json, patterns_json,
+                suggestions_json, risk_assessment_json, limitations, user_notes, retain_sensitive
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, conv_id, *fields),
+        )
+        rid = int(cur.lastrowid)
+    db.commit()
+    return get_conversation_report(rid, user_id)  # type: ignore[return-value]
+
+
+def list_conversation_reports(user_id: int, limit: int = 50) -> list[dict[str, Any]]:
+    """List saved conversation insights strictly scoped to user_id."""
+    rows = get_db().execute(
+        """
+        SELECT * FROM conversation_reports
+        WHERE user_id = ?
+        ORDER BY updated_at DESC, id DESC
+        LIMIT ?
+        """,
+        (user_id, limit),
+    ).fetchall()
+    return [_decode_report_row(r) for r in rows]
+
+
+def get_conversation_report(report_id: int, user_id: int) -> dict[str, Any] | None:
+    """Fetch a single private report only if owned by user_id."""
+    row = get_db().execute(
+        "SELECT * FROM conversation_reports WHERE id = ? AND user_id = ?",
+        (report_id, user_id),
+    ).fetchone()
+    return _decode_report_row(row) if row else None
+
+
+def update_conversation_report(
+    report_id: int,
+    user_id: int,
+    *,
+    user_notes: str | None = None,
+    risk_assessment: dict[str, Any] | None = None,
+    retain_sensitive: bool | None = None,
+) -> dict[str, Any] | None:
+    """Update optional user notes or risk assessment on a strictly owned report."""
+    existing = get_conversation_report(report_id, user_id)
+    if existing is None:
+        return None
+    next_notes = str(user_notes)[:2000] if user_notes is not None else existing["user_notes"]
+    next_risk = risk_assessment if risk_assessment is not None else existing["risk_assessment"]
+    next_retain = existing["retain_sensitive"] if retain_sensitive is None else bool(retain_sensitive)
+    db = get_db()
+    db.execute(
+        """
+        UPDATE conversation_reports
+        SET user_notes = ?, risk_assessment_json = ?, retain_sensitive = ?, updated_at = datetime('now')
+        WHERE id = ? AND user_id = ?
+        """,
+        (next_notes, json.dumps(next_risk), 1 if next_retain else 0, report_id, user_id),
+    )
+    db.commit()
+    return get_conversation_report(report_id, user_id)
+
+
+def delete_conversation_report(report_id: int, user_id: int) -> bool:
+    """Delete a conversation report only if owned by user_id."""
+    db = get_db()
+    cur = db.execute("DELETE FROM conversation_reports WHERE id = ? AND user_id = ?", (report_id, user_id))
+    db.commit()
+    return cur.rowcount > 0

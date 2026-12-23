@@ -6,8 +6,8 @@
 {% block content %}
   <header class="topbar">
     <div>
-      <h2>Reports &amp; Insights</h2>
-      <p class="topbar-sub">Review past emotional wellness reflections, DASS-21 check-ins, and model benchmarks</p>
+      <h2>Mental Health Insights · Reports &amp; Insights</h2>
+      <p class="topbar-sub">Private whole-conversation reflections, optional requested risk estimates, DASS-21 check-ins, and model benchmarks</p>
     </div>
     <a href="{{ url_for('main.models') }}" class="btn-ghost">View ML Benchmarks →</a>
   </header>
@@ -16,8 +16,8 @@
     {% if not current_user %}
       <div class="pd-guest-banner">
         <div>
-          <strong>Sign in to view your saved reports.</strong>
-          <span class="muted-sm">Analysis reports are kept private to your account. You can still inspect the public ML Benchmarks page anytime.</span>
+          <strong>Sign in to view your private Mental Health Insights &amp; saved reports.</strong>
+          <span class="muted-sm">Conversation insights and risk assessments are kept completely private to your account and hidden from normal chat.</span>
         </div>
         <div class="preset-group">
           <a href="{{ url_for('auth.login', next='/reports') }}" class="btn-ghost">Sign in</a>
@@ -26,10 +26,50 @@
       </div>
     {% endif %}
 
+    <!-- Separate Private Mental Health Insights / Conversation Reports Section -->
+    {% if current_user %}
+      <section class="card stack-card" id="conversationInsightsSection">
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <h3>Mental Health Insights / Conversation Reports</h3>
+            <p class="muted-xs">Analyze a full conversation privately whenever you choose. Normal chat never displays automatic risk scores.</p>
+          </div>
+          <a href="{{ url_for('main.chat') }}" class="btn-ghost btn-sm">Back to Chat</a>
+        </div>
+
+        <div class="insights-controls">
+          <select id="insightConvSelect" class="select-input" aria-label="Choose a saved conversation">
+            <option value="">Select a saved conversation…</option>
+          </select>
+          <button type="button" id="analyzeConvBtn" class="btn-primary btn-sm">Generate Insights Report</button>
+        </div>
+
+        <div class="insights-privacy-row">
+          <label class="checkbox-row" style="margin:0">
+            <input type="checkbox" id="insightIncludeRiskChk" />
+            <span>Include optional text-based risk estimate (pattern estimate only, never a clinical diagnosis)</span>
+          </label>
+          <label class="checkbox-row" style="margin:0">
+            <input type="checkbox" id="insightRetainDetailsChk" {% if not user_preferences or user_preferences.settings.get('store_sensitive_chat_details', True) %}checked{% endif %} />
+            <span>Store topic context details in report summary</span>
+          </label>
+        </div>
+
+        <div id="insightPreviewCard" class="hidden"></div>
+
+        <div style="margin-top:8px">
+          <h4 style="margin-bottom:8px">Saved Conversation Reports</h4>
+          <div id="insightReportsList" class="pd-list">
+            <p class="muted-sm">Loading saved conversation insights…</p>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+
     <section class="card stack-card">
       <div class="card-header" style="margin-bottom:0">
         <div>
-          <h3>Saved Analysis Reports</h3>
+          <h3>Saved Text &amp; DASS-21 Reports</h3>
           <p class="muted-xs">AI-generated wellness reflections — never a clinical diagnosis.</p>
         </div>
         <div class="preset-group">

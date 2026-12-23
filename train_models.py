@@ -9,7 +9,6 @@ Saves trained models via joblib and evaluation metrics to models/metrics.json.
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path

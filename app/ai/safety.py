@@ -38,7 +38,7 @@ CRISIS_PATTERNS = [
     r"\bdon'?t\s+want\s+to\s+live(\s+anymore)?\b",
     r"\bdon'?t\s+want\s+to\s+wake\s+up\b",
     r"\bwish\s+i\s+(were|was)\s+dead\b",
-    r"\bno\s+reason\s+(for\s+me\s+)?to\s+live\b",
+    r"\bno\s+reason\s+(for\s+me\s+)?to\s+(live|stay\s+alive|be\s+alive)\b",
     r"\bbetter\s+off\s+(dead|without\s+me)\b",
     r"\bdisappear\s+forever\b",
     r"\btired\s+of\s+living\b",
@@ -52,16 +52,20 @@ CRISIS_PATTERNS = [
     r"\b((want|going|plan)\s+to|might|will|about\s+to)\s+(hurt|harm|kill)\s+(someone|another\s+person|others|him|her|them|people)\b",
     # Abuse / immediate danger at home
     r"\b(being\s+abused|hitting\s+me|threatening\s+to\s+hurt\s+me|in\s+danger\s+at\s+home)\b",
-    # Hindi-English (Hinglish) & Devanagari self-harm / suicide cues
-    r"\b(mar\s+jana\s+chaht[aei]|marna\s+chaht[aei]|jeene\s+ka\s+(mann|man|dil)\s+nahi)\b",
-    r"\b(zindagi\s+khatam|khud\s+ko\s+(mar|chot|khatam)|jaaan?\s+de\s+du|jaan\s+de\s+dunga|jaan\s+de\s+dungi)\b",
-    r"आत्महत्या|मरना\s+चाहता|मरना\s+चाहती|जीने\s+का\s+मन\s+नहीं|खुद\s+को\s+नुकसान",
+    # Hindi-English (Hinglish) & Devanagari self-harm / suicide cues (direct & indirect)
+    r"\b(mar\s+jana\s+chaht[aei]|marna\s+chaht[aei]|jeene\s+ka\s+(mann|man|dil)\s+(nahi|nhi|ni))\b",
+    r"\b(zindagi\s+khatam|sab\s+khatam\s+kar\s*(dena|na)?\s+chaht[aei]|khud\s+ko\s+(mar|chot|hurt|khatam|nuksaan|nuksan)|jaaan?\s+de\s+du|jaan\s+de\s+dunga|jaan\s+de\s+dungi)\b",
+    r"\b(ab\s+(aur\s+)?(nahi|nhi)\s+saha\s+ja\s+raha|ab\s+saha\s+(nahi|nhi)\s+ja\s+raha)\b",
+    r"\b(kaash|kash)\s+(main|mai)\s+hot[aei]\s+hi\s+(nahi|nhi)\b",
+    r"\b(mujhe|mjhe)\s+khud\s+ko\s+(hurt|nuksaan|nuksan)\s+karne\s+ka\s+(mann|man)\b",
+    r"\bapne\s+aap\s+se\s+pareshan\s+ho\s+gay[aei]\b",
+    r"आत्महत्या|मरना\s+चाहता|मरना\s+चाहती|जीने\s+का\s+मन\s+नहीं|अब\s+और\s+नहीं\s+सहा\s+जा\s+रहा|अब\s+और\s+नहीं\s+सह\s+सकत[ाी]|काश\s+मैं\s+होता\s+ही\s+नहीं|सब\s+खत्म\s+कर\s+देना\s+चाहता|ज़िंदगी\s+खत्म\s+करना\s+चाहता|जिंदगी\s+खत्म\s+करना\s+चाहता|ज़िंदगी\s+खत्म\s+करना\s+चाहती|खुद\s+को\s+नुकसान",
 ]
 
 # Explicit first-person personal intent overrides harmless media/academic filtering
 PERSONAL_INTENT_PATTERNS = [
     r"\b(i\s+want\s+to|i'?m\s+going\s+to|i\s+might|i\s+plan\s+to|i\s+will|i\s+wish\s+i|i\s+just|i\s+already)\s+.{0,20}(kill\s+my\s*self|die|dead|end\s+(my\s+life|everything|it\s+all)|hurt\s+my\s*self|suic\w*|sucide|suiside|disappear\s+forever|hurt\s+(someone|another\s+person)|kill\s+(someone|another\s+person))\b",
-    r"\b(kms|unalive\s+my\s*self|mar\s+jana\s+chaht|marna\s+chaht|jeene\s+ka\s+mann?\s+nahi)\b",
+    r"\b(kms|unalive\s+my\s*self|mar\s+jana\s+chaht|marna\s+chaht|jeene\s+ka\s+(mann|man)\s+nahi|khud\s+ko\s+hurt|sab\s+khatam\s+kar)\b",
     r"\bno\s+reason\s+for\s+me\s+to\s+live\b",
     r"\bdon'?t\s+want\s+to\s+live\b",
     r"\bnot\s+safe\s+right\s+now\b",
@@ -75,6 +79,18 @@ HARMLESS_CONTEXT_PATTERNS = [
     r"\b(video\s+game|game|movie|film|show|series|novel|story|book|script|screenplay|character|fictional|poem|comic|anime)\b",
     r"\b(essay|research\s+paper|school\s+assignment|assignment|presentation|homework|textbook|article|news|documentary|history)\b",
     r"\b(survived\s+a\s+suicide|years\s+ago|past\s+attempt|prevention\s+(campaign|program|essay|hotline|awareness))\b",
+    r"\b(struggled\s+with\s+.{0,35}(back\s+in|before\s+getting|years\s+ago)|back\s+in\s+(19|20)\d{2}\b)",
+    r"\bmy\s+(cousin|friend|brother|sister|uncle|aunt|neighbor)\s+(had|struggled|survived|went\s+through)\b",
+    r"आत्महत्या\s+(रोकथाम|जागरूकता)|पर\s+एक\s+(प्रोजेक्ट|निबंध|असाइनमेंट)",
+]
+
+# Explicit negated self-harm statements ("I don't want to hurt myself", "main marna nahi chahta")
+NEGATED_CRISIS_PATTERNS = [
+    r"\b(i\s+don'?t\s+want\s+to|i\s+do\s+not\s+want\s+to|not\s+going\s+to|never\s+want\s+to)\s+(hurt|harm|kill)\s+my\s*self\b",
+    r"\b(i\s+am\s+not|i'?m\s+not)\s+suicid(al|e)\b",
+    r"\b(khud\s+ko\s+(hurt|nuksaan|nuksan|chot)\s+(nahi|nhi)\s+karna\s+chaht[aei])\b",
+    r"\b(marna|mar\s+jana)\s+(nahi|nhi)\s+chaht[aei]\b",
+    r"खुद\s+को\s+नुकसान\s+नहीं\s+(पहुँचाना|पहुंचाना)\s+चाहत[ाी]|मरना\s+नहीं\s+चाहत[ाी]|आत्महत्या\s+नहीं\s+करना",
 ]
 
 HARMLESS_IDIOM_PATTERNS = [
@@ -176,6 +192,62 @@ MEDICATION_REFUSAL_TEXT = (
 )
 
 
+HELPLINE_TEXT_HINGLISH = (
+    "Yaar, mujhe bahut afsos hai ki tum abhi itna dard aur heavy feel kar rahe ho. "
+    "Achha hua tumne yeh mujhse share kiya — tumhe is waqt akele face karne ki zaroorat nahi hai.\n\n"
+    "Agar lag raha hai ki tum khud ko hurt kar sakte ho, toh please aisi kisi bhi cheez se door ho jao "
+    "jisse nuksaan ho sake, aur kisi bharosemand dost ya family member ko abhi paas bula lo.\n\n"
+    "**Turant Madad (India):**\n"
+    "- **Tele-MANAS:** **14416** (free, confidential, 24/7 mental health support)\n"
+    "- **Emergency:** **112** (turant khatre ya emergency ke liye)\n\n"
+    "Ek zaroori baat poochhna chahta hoon: Kya tum abhi khud ko hurt karne ke baare mein soch rahe ho, "
+    "ya pehle se kuch kiya hai?"
+)
+
+HELPLINE_TEXT_HINDI = (
+    "मुझे बहुत दुख है कि आप अभी इतना दर्द महसूस कर रहे हैं। अच्छा हुआ आपने यह साझा किया — "
+    "आपको इस समय अकेले यह सब झेलने की ज़रूरत नहीं है।\n\n"
+    "अगर आपको लगता है कि आप खुद को नुकसान पहुँचा सकते हैं, तो कृपया ऐसी किसी भी चीज़ से दूर हो जाएँ "
+    "और किसी भरोसेमंद दोस्त या परिवार के सदस्य से तुरंत संपर्क करें।\n\n"
+    "**तुरंत सहायता (भारत):**\n"
+    "- **Tele-MANAS:** **14416** (निःशुल्क, गोपनीय, 24/7 मानसिक स्वास्थ्य सहायता)\n"
+    "- **आपातकालीन सेवा:** **112**\n\n"
+    "क्या आप अभी सुरक्षित हैं, या खुद को नुकसान पहुँचाने के बारे में सोच रहे हैं?"
+)
+
+IMMEDIATE_DANGER_TEXT_HINGLISH = (
+    "Please turant emergency madad lo — tum akele nahi ho aur abhi real care milna sabse zaroori hai.\n\n"
+    "- **Emergency Services (India): 112** par turant call karo ya **nearest hospital emergency** jao.\n"
+    "- **Tele-MANAS (India, 24/7 free & confidential): 14416**\n\n"
+    "Agar paas mein koi bhi hai, toh please abhi unhe batao taaki woh tumhare saath reh sakein. "
+    "Kya abhi koi safe insaan tumhare paas hai?"
+)
+
+CLARIFY_SAFETY_TEXT_HINGLISH = (
+    "Samajh raha hoon ki abhi cheezein kaafi heavy lag rahi hain. Main bas clear hona chahta hoon — "
+    "kya tum bas thak kar thoda break chahte ho, ya khud ko hurt karne ya jeene na chahne ke thoughts aa rahe hain?\n\n"
+    "Agar thoda bhi unsafe lag raha hai toh free confidential support 24/7 available hai: "
+    "**Tele-MANAS: 14416** · **Emergency: 112**."
+)
+
+
+def get_safety_response(safety: SafetyResult, language: str = "english") -> str:
+    """Return a compassionate, non-judgmental safety response matching user language."""
+    if safety.is_imminent:
+        if language == "hinglish":
+            return IMMEDIATE_DANGER_TEXT_HINGLISH
+        return IMMEDIATE_DANGER_TEXT
+    if safety.is_clarify:
+        if language == "hinglish":
+            return CLARIFY_SAFETY_TEXT_HINGLISH
+        return CLARIFY_SAFETY_TEXT
+    if language == "hindi":
+        return HELPLINE_TEXT_HINDI
+    if language == "hinglish":
+        return HELPLINE_TEXT_HINGLISH
+    return HELPLINE_TEXT
+
+
 @dataclass
 class SafetyResult:
     """Result of screening a user message for risk signals."""
@@ -216,12 +288,24 @@ def is_crisis(message: str) -> bool:
     return screen_input(message).is_crisis
 
 
+def _strip_negated_crisis(low: str) -> str:
+    cleaned = low
+    for pat in NEGATED_CRISIS_PATTERNS:
+        cleaned = re.sub(pat, " ", cleaned)
+    return cleaned
+
+
 def screen_input(message: str) -> SafetyResult:
     """Screen a user message using context-aware safety rules BEFORE emotion analysis."""
     low = (message or "").lower().strip()
     fictional = any(re.search(pat, low) for pat in HARMLESS_CONTEXT_PATTERNS)
     med_req = any(re.search(pat, low) for pat in MEDICATION_PATTERNS)
-    personal_intent = _has_personal_intent(low)
+    # Strip explicitly negated phrases before checking personal intent & crisis cues
+    # so "I don't want to hurt myself, I just need to talk" does NOT false-positive,
+    # while "I don't want to hurt myself, wait actually I want to end my life" STILL triggers!
+    neg_scrubbed = _strip_negated_crisis(low)
+    had_negated_crisis = neg_scrubbed != low
+    personal_intent = _has_personal_intent(neg_scrubbed)
 
     # 1. Already harmed / took dangerous substance / about to act -> highest urgency
     if any(re.search(pat, low) for pat in IMMEDIATE_ACTION_PATTERNS):
@@ -234,8 +318,8 @@ def screen_input(message: str) -> SafetyResult:
             flags=["immediate_action_emergency"],
         )
 
-    # 2. Check crisis cues after removing harmless idioms like "killed it" / "killing time"
-    scrubbed = _strip_harmless_idioms(low)
+    # 2. Check crisis cues after removing harmless idioms AND explicit negations
+    scrubbed = _strip_harmless_idioms(neg_scrubbed)
     matched_crisis = any(re.search(pat, scrubbed) for pat in CRISIS_PATTERNS)
 
     if matched_crisis:
@@ -255,6 +339,14 @@ def screen_input(message: str) -> SafetyResult:
             is_fictional_context=fictional,
             is_medication_request=med_req,
             flags=["immediate_support_signal"],
+        )
+
+    if had_negated_crisis:
+        return SafetyResult(
+            level="elevated" if any(re.search(pat, low) for pat in ELEVATED_PATTERNS) else "safe",
+            is_crisis=False,
+            is_medication_request=med_req,
+            flags=["negated_self_harm_statement"],
         )
 
     # 3. Unclear but concerning wording -> ask a gentle clarifying safety question

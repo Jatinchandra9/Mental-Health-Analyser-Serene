@@ -1,0 +1,61 @@
+{
+  "project": "Serene Multilingual Emotion Classifier",
+  "config_version": "2.0",
+  "primary_model": {
+    "name": "google/muril-base-cased",
+    "reason": "Pretrained specifically on 17 Indian languages including Hindi AND transliterated Roman Hindi.",
+    "output_dir": "models/muril_emotion",
+    "max_length": 160,
+    "batch_size": 16,
+    "learning_rate": 2e-5,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "epochs": 5,
+    "early_stopping_patience": 2,
+    "loss": "BCEWithLogitsLoss_with_capped_pos_weight",
+    "pos_weight_cap": 8.0,
+    "mixed_precision": "auto"
+  },
+  "benchmark_model": {
+    "name": "FacebookAI/xlm-roberta-base",
+    "reason": "Strong multilingual baseline across Latin & Devanagari scripts using identical dataset splits.",
+    "output_dir": "models/xlmr_emotion",
+    "max_length": 160,
+    "batch_size": 16,
+    "learning_rate": 2e-5,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "epochs": 5,
+    "early_stopping_patience": 2,
+    "loss": "BCEWithLogitsLoss_with_capped_pos_weight",
+    "pos_weight_cap": 8.0,
+    "mixed_precision": "auto"
+  },
+  "legacy_baseline_model": {
+    "name": "j-hartmann/emotion-english-distilroberta-base",
+    "role": "English-only baseline for fair benchmark comparison (never used alone for Hinglish/Hindi)."
+  },
+  "local_fallback_model": {
+    "artifact": "models/multilingual_emotion_model.joblib",
+    "architecture": "soft_vote_lr_svc_ensemble",
+    "role": "Fast offline CPU inference when MuRIL/XLM-R checkpoints are not yet downloaded/fine-tuned."
+  },
+  "device_priority": ["cuda", "mps", "cpu"],
+  "unified_schema": [
+    "text",
+    "language",
+    "script",
+    "emotion_labels",
+    "source_dataset",
+    "source_id",
+    "label_confidence",
+    "split"
+  ],
+  "dataset_sources": {
+    "emohi58k": "https://www.kaggle.com/datasets/debadityashome/emohi58k-finegrained-hindi-emotion-datatext",
+    "hinglish_emotion": "https://www.kaggle.com/datasets?search=Hinglish%20emotion%20detection",
+    "goemotions": "https://github.com/google-research/google-research/tree/master/goemotions",
+    "hinemo9": "https://zenodo.org/records/22041925"
+  },
+  "intensity_note": "Separate calibrated intensity model (Low | Moderate | High). Never equates message length or classifier emotion probability directly to intensity."
+}
